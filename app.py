@@ -1,4 +1,4 @@
-"""Affiliate AI Video Director — Google Flow (Omni Flash 1.2 + Veo 3.1) & CapCut Studio powered by affiliate-video-director-pro."""
+"""Affiliate AI Video Director — per-scene Google Flow prompts & CapCut Studio powered by affiliate-video-director-pro."""
 
 from __future__ import annotations
 
@@ -11,15 +11,13 @@ import streamlit as st
 
 from src.blueprint_engine import (
     audit_commercial_story_pillars,
-    compose_full_15s_flow_prompt,
-    compose_ultimate_beat_prompts,
+    compose_scene_prompts,
+    count_words,
     enforce_commercial_mechanisms,
-    estimate_spoken_duration_sec,
-    normalize_indonesian_speech_orthography,
+    format_all_scene_prompts_text,
 )
 from src.compliance import audit_blueprint, sanitize_blueprint
 from src.config import (
-    estimate_flow_credits,
     get_app_pin,
     get_gemini_api_key,
     get_openrouter_api_key,
@@ -51,7 +49,6 @@ from src.qc_engine import evaluate_qc_scorecard
 from src.schemas import (
     AudioStrategy,
     BuyerSegment,
-    FlowModelProfile,
     LocationLockMode,
     PersonaStyle,
     PlatformMode,
@@ -72,7 +69,10 @@ from src.talent_store import (
     save_talent_profile,
 )
 from src.taxonomy_and_formats import (
+    DEFAULT_SCENE_STRUCTURE,
     FORMAT_CATALOG,
+    SCENE_STRUCTURES,
+    WORDS_PER_SEC_TARGET,
     classify_product_taxonomy,
     recommend_formats_for_goal,
 )
@@ -250,8 +250,8 @@ with st.sidebar:
         )
 
         mode_labels = {
-            "gemini_then_openrouter": "Gemini 3.8 Flash -> fallback OpenRouter",
-            "budget_pro": "OpenRouter Pro (Gemini 3.8 Flash)",
+            "gemini_then_openrouter": "Gemini API -> cadangan OpenRouter",
+            "budget_pro": "OpenRouter berbayar (kualitas tinggi)",
             "free_router": "OpenRouter Gratis (Fallback Kecil)",
             "offline_demo": "Mode demo offline (tanpa API key)",
         }
@@ -308,7 +308,7 @@ with st.sidebar:
 # ── Main Header ──────────────────────────────────────────────────────────────
 st.title("Affiliate AI Studio")
 st.caption(
-    "Studio Direktur Video Affiliate (Google Flow: Gemini Omni Flash 1.2 & Veo 3.1) — Aman Kebijakan Indonesia, Claim Ledger Jujur, & Skor QC Otomatis."
+    "Studio Direktur Video Affiliate — prompt Google Flow per scene (maks 15 detik/scene: Hook, Pain Point, Detail Produk, Solusi, Before-After, CTA), Aman Kebijakan Indonesia, Claim Ledger Jujur, & Skor QC Otomatis."
 )
 
 # ── Open-Source BYOK Key Panel ───────────────────────────────────────────────
@@ -320,7 +320,7 @@ needs_key_setup = (
 )
 active_providers: list[str] = []
 if pre_gem and engine_mode == "gemini_then_openrouter":
-    active_providers.append("Gemini 3.8 Flash")
+    active_providers.append("Gemini API")
 if pre_or:
     active_providers.append("OpenRouter")
 
@@ -509,7 +509,7 @@ with st.container(border=True):
         key="btn_generate_blueprint",
     )
 
-    with st.expander("Opsi Direktur: Model Flow, Format UGC, Strategi Suara & Data Promo (opsional)", icon=":material/tune:"):
+    with st.expander("Opsi Direktur: Struktur Scene, Format UGC, Strategi Suara & Data Promo (opsional)", icon=":material/tune:"):
         if is_laptop_mode:
             opt_left, opt_right = st.columns([1.0, 1.0], gap="medium")
         else:
@@ -517,24 +517,24 @@ with st.container(border=True):
             opt_right = nullcontext()
 
         with opt_left:
-            flow_model_labels = {
-                FlowModelProfile.OMNI_1_2.value: "Gemini Omni Flash 1.2 (Default Talking 3–15 dtk)",
-                FlowModelProfile.VEO_3_1_FAST.value: "Veo 3.1 Fast (Ingredients 8 dtk / First+Last 4/6/8 dtk)",
-                FlowModelProfile.VEO_3_1_QUALITY.value: "Veo 3.1 Quality (Transisi Presisi 4/6/8 dtk)",
-            }
-            selected_flow_model_str = st.selectbox(
-                "Model Google Flow",
-                options=list(flow_model_labels.keys()),
-                format_func=lambda k: flow_model_labels[k],
-                index=0,
-                key="flow_model_select",
+            scene_structure_key = st.segmented_control(
+                "Struktur scene (tiap scene maks 15 detik, generate terpisah)",
+                options=list(SCENE_STRUCTURES.keys()),
+                format_func=lambda k: SCENE_STRUCTURES[k].label_id,
+                default=DEFAULT_SCENE_STRUCTURE,
+                required=True,
+                wrap=True,
+                key="scene_structure_select",
+            )
+            st.caption(
+                "Semua struktur memuat 6 unsur: Hook · Pain Point · Detail Produk · Solusi · Before-After · CTA."
             )
 
             goal_labels = {
-                VideoGoal.FAST_SALES.value: "Jualan Cepat (15–24 dtk)",
-                VideoGoal.EXPLAIN_DETAILS.value: "Bedah Detail Spesifikasi (30–45 dtk)",
-                VideoGoal.WHY_BUY.value: "Kenapa Harus Pakai / Reason-to-Believe (24–35 dtk)",
-                VideoGoal.AWARENESS_UGC.value: "Awareness / UGC Natural (15–30 dtk)",
+                VideoGoal.FAST_SALES.value: "Jualan Cepat",
+                VideoGoal.EXPLAIN_DETAILS.value: "Bedah Detail Spesifikasi",
+                VideoGoal.WHY_BUY.value: "Kenapa Harus Pakai / Reason-to-Believe",
+                VideoGoal.AWARENESS_UGC.value: "Awareness / UGC Natural",
             }
             selected_goal_str = st.selectbox(
                 "Tujuan video",
@@ -582,19 +582,6 @@ with st.container(border=True):
                     key="input_avatar_flow_tag",
                 )
 
-            duration_preset = st.segmented_control(
-                "Kedalaman adegan",
-                options=[
-                    "15 detik (3 scene)",
-                    "24-30 detik (5 scene)",
-                    "40-45 detik (7 scene deep)",
-                ],
-                default="15 detik (3 scene)",
-                required=True,
-                wrap=True,
-                key="duration_preset",
-            )
-
             platform_labels = {
                 PlatformMode.SHOPEE.value: "Shopee Video",
                 PlatformMode.TIKTOK.value: "TikTok Shop",
@@ -617,9 +604,9 @@ with st.container(border=True):
                 key="toggle_native_voice_default",
             )
             audio_labels = {
-                AudioStrategy.VEO_LIPSYNC.value: "Dialog Langsung di Flow (`says:` — 1 klip cepat)",
-                AudioStrategy.FLOW_CHARACTER_VOICE.value: "Flow Character + Suara Konsisten (Omni 1.2)",
-                AudioStrategy.FLOW_VOICE_REF.value: "@Voice Reference (Hanya Ingredients, 1/generate)",
+                AudioStrategy.FLOW_DIALOGUE.value: "Dialog langsung di tiap scene Google Flow (`says:`)",
+                AudioStrategy.FLOW_CHARACTER_VOICE.value: "Flow Character + suara konsisten antar-scene",
+                AudioStrategy.FLOW_VOICE_REF.value: "@Voice reference (suara sama di tiap scene)",
                 AudioStrategy.REAL_VOICE.value: "Rekam Suara Asli di HP (Paling Aman & Otentik)",
                 AudioStrategy.TTS_CAPCUT.value: "TTS MP3 + SRT di CapCut (Wajib Label AI)",
             }
@@ -724,11 +711,11 @@ with st.container(border=True):
 
 active_platform_mode = PlatformMode(selected_platform_str or PlatformMode.SHOPEE.value)
 active_workflow_mode = WorkflowMode(selected_workflow_str or WorkflowMode.STORYBOARD_FIRST.value)
-active_flow_model = FlowModelProfile(selected_flow_model_str or FlowModelProfile.OMNI_1_2.value)
+active_scene_structure = scene_structure_key or DEFAULT_SCENE_STRUCTURE
 active_audio_strategy = (
     AudioStrategy.REAL_VOICE
-    if not include_native_voice and selected_audio_str == AudioStrategy.VEO_LIPSYNC.value
-    else AudioStrategy(selected_audio_str or AudioStrategy.VEO_LIPSYNC.value)
+    if not include_native_voice and selected_audio_str == AudioStrategy.FLOW_DIALOGUE.value
+    else AudioStrategy(selected_audio_str or AudioStrategy.FLOW_DIALOGUE.value)
 )
 active_ugc_format = (
     None if (not selected_format_str or selected_format_str == "auto_recommended") else UGCFormat(selected_format_str)
@@ -804,7 +791,7 @@ if generate_clicked:
                 record, comp_rep, proj_dir, arts, k_warns = generate_blueprint_service(
                     product_images_bytes=raw_images,
                     profile=st.session_state["talent_profile"],
-                    duration_preset=duration_preset or "15 detik (3 scene)",
+                    scene_structure=active_scene_structure,
                     extra_note=effective_extra_note,
                     engine_mode=engine_mode,
                     cfg=cfg,
@@ -817,7 +804,6 @@ if generate_clicked:
                     auto_web_enrich=auto_web_enrich,
                     variation_index=st.session_state["variation_counter"],
                     workflow_mode=active_workflow_mode,
-                    flow_model=active_flow_model,
                     audio_strategy=active_audio_strategy,
                     video_goal=active_goal_enum,
                     ugc_format=active_ugc_format,
@@ -896,11 +882,11 @@ if record_obj is not None and comp_obj is not None:
                 is_faceless=live_profile.is_faceless,
                 platform_mode=record_obj.platform_mode,
                 profile=live_profile,
-                flow_model=bp.flow_model,
                 audio_strategy=bp.audio_strategy,
                 video_goal=bp.video_goal,
                 ugc_format=bp.ugc_format,
                 promo_data=record_obj.promo_data,
+                scene_structure=bp.scene_structure,
             )
             clean_comp = audit_blueprint(
                 clean_bp,
@@ -923,7 +909,6 @@ if record_obj is not None and comp_obj is not None:
             st.session_state["artifacts"] = {k: str(v) for k, v in new_arts.items()}
             st.rerun()
 
-    hero_scene = bp.scenes[0]
     ref_paths = [Path(p) for p in record_obj.reference_image_paths if Path(p).is_file()]
     if not ref_paths and record_obj.cropped_ingredient_path:
         cp = Path(record_obj.cropped_ingredient_path)
@@ -938,10 +923,20 @@ if record_obj is not None and comp_obj is not None:
         st.subheader(f"Siap pakai — {pa.product_name}")
         pillars = audit_commercial_story_pillars(bp)
         qc_badge_txt = f"Skor QC: {qc.total_score}/100" if qc else "Skor QC: -"
+        pillar_marks = " · ".join(
+            f"{label} {'✓' if pillars.get(key) else '•'}"
+            for key, label in (
+                ("hook", "Hook"),
+                ("emotion_pain", "Pain"),
+                ("detail_review", "Detail"),
+                ("solution_usp", "Solusi"),
+                ("before_after", "Before-After"),
+                ("cta", "CTA"),
+            )
+        )
         st.caption(
-            f"**{qc_badge_txt}** · Model Flow: `{bp.flow_model.value}` · Format: `{bp.ugc_format.value}` · "
-            f"Suara: `{bp.audio_strategy.value}` · Estimasi Kredit: **~{record_obj.estimated_credits_720p} cr (720p)** / **~{record_obj.estimated_credits_360p} cr (360p draft)** · "
-            f"Alur: Kriteria {('✓' if pillars['emotion_pain'] else '•')} · Fitur→Bukti {('✓' if pillars['detail_review'] else '•')} · CTA {('✓' if pillars['cta'] else '•')}"
+            f"**{qc_badge_txt}** · {len(bp.scenes)} scene · ±{sum(s.duration_sec for s in bp.scenes)} detik total · "
+            f"Format: `{bp.ugc_format.value}` · Suara: `{bp.audio_strategy.value}` · Unsur: {pillar_marks}"
         )
 
         if qc and not qc.passed_gate and not is_blocked:
@@ -980,87 +975,17 @@ if record_obj is not None and comp_obj is not None:
                         f"VO: *{hv.verbal_hook_id}* · Visual 0–1d: {hv.visual_hook_0_1s}"
                     )
 
-        # Duration & Clip Mode Control adapted to selected FlowModelProfile (T01, T07, T18)
-        is_omni_model = bp.flow_model == FlowModelProfile.OMNI_1_2
-        if is_omni_model:
-            clip_dur_labels = {
-                "15s": "15 detik utuh (Omni 1.2 ~60 kredit)",
-                "10s": "10 detik hemat (Omni 1.2 ~30 kredit / Akun Gratis)",
-                "beats": "Per-Klip Scenebuilder (Multi-Adegan)",
-                "8s": "8 detik (Klip 1 saja)",
-            }
-            default_clip_key = "15s"
-        else:
-            clip_dur_labels = {
-                "beats": "Rantai Klip Veo 3.1 (8s Ingredients -> Save frame -> Start frame)",
-                "8s": "8 detik (Klip A Ingredients saja — batas maks Veo 3.1)",
-            }
-            default_clip_key = "beats"
-
-        selected_clip_dur = st.segmented_control(
-            "Format & durasi klip di Google Flow",
-            options=list(clip_dur_labels.keys()),
-            format_func=lambda k: clip_dur_labels[k],
-            default=default_clip_key,
-            required=True,
-            wrap=True,
-            key="clip_duration_select",
+        scene_prompts = compose_scene_prompts(
+            bp,
+            profile=live_profile,
+            include_voice=include_native_voice,
         )
-        clip_mode = selected_clip_dur or default_clip_key
-        is_single_omni = clip_mode in ("15s", "10s") and is_omni_model
-        target_single_sec = 10 if clip_mode == "10s" else 15
-        is_beats_clip = clip_mode == "beats"
-
-        default_single_vo = normalize_indonesian_speech_orthography(
-            cf.full_vo_script_id
-            if len(bp.scenes) <= 3
-            else " ".join(s.vo_script_id.strip() for s in bp.scenes[:3] if s.vo_script_id.strip())
-        )
-        quick_vo_key = f"quick_vo_edit_{record_obj.project_id}_{len(record_obj.previous_hooks)}"
-        edited_vo_val = st.session_state.get(quick_vo_key, "")
-        active_vo_override = (
-            edited_vo_val.strip()
-            if (edited_vo_val and edited_vo_val.strip() != default_single_vo)
-            else None
-        )
-        effective_single_vo = (
-            normalize_indonesian_speech_orthography(active_vo_override)
-            if active_vo_override
-            else default_single_vo
-        )
-        wc_vo, est_sec_vo, pace_status = estimate_spoken_duration_sec(
-            effective_single_vo if is_single_omni else hero_scene.vo_script_id,
-            target_duration_sec=target_single_sec if is_single_omni else hero_scene.duration_sec,
-        )
-        pace_label = (
-            "Pas (<=2,3 kata/dtk)"
-            if pace_status == "pas"
-            else ("Ringkas & aman" if pace_status == "terlalu_pendek" else "Padat — pangkas 2–3 kata")
-        )
-        live_cr = estimate_flow_credits(
-            bp.flow_model.value,
-            [target_single_sec] if is_single_omni else ([s.duration_sec for s in bp.scenes] if is_beats_clip else [8]),
-            cfg,
-        )
+        total_words = sum(sp["vo_word_count"] for sp in scene_prompts)
+        total_sec = sum(sp["duration_sec"] for sp in scene_prompts)
         st.caption(
-            f"Tempo VO: **{wc_vo} kata** · ~{est_sec_vo:.1f} dtk ({pace_label}) · "
-            f"Estimasi Kredit Rencana Ini: **~{live_cr['credits_720p']} kredit (720p)** / **~{live_cr['credits_360p_draft']} kredit (draft 360p)**"
-        )
-
-        hero_prompt = (
-            compose_full_15s_flow_prompt(
-                bp,
-                profile=live_profile,
-                include_voice=include_native_voice,
-                override_vo_id=active_vo_override,
-                target_duration_sec=target_single_sec,
-            )
-            if is_single_omni
-            else (
-                hero_scene.flow_voice_prompt_en
-                if (include_native_voice and hero_scene.flow_voice_prompt_en)
-                else hero_scene.flow_prompt_en
-            )
+            f"Tempo VO: **{total_words} kata** untuk ±{total_sec} detik "
+            f"(target <= {WORDS_PER_SEC_TARGET:.1f} kata/detik per scene) · "
+            "Tiap scene di-generate terpisah di Google Flow (maks 15 detik), lalu disusun berurutan di CapCut."
         )
 
         if is_laptop_mode:
@@ -1129,42 +1054,37 @@ if record_obj is not None and comp_obj is not None:
                     "Klik **Perbaiki klaim & visual otomatis** di atas (atau centang persetujuan izin wajah avatar) untuk membuka penyalinan.",
                     icon=":material/lock:",
                 )
-            elif is_beats_clip:
-                beat_list = compose_ultimate_beat_prompts(
-                    bp,
-                    profile=live_profile,
-                    include_voice=include_native_voice,
-                )
-                total_beat_sec = sum(b["duration_sec"] for b in beat_list)
-                st.caption(
-                    f"Total {len(beat_list)} klip (`{bp.flow_model.value}`): **~{total_beat_sec} detik** — "
-                    "rangkai di **Scenebuilder** memakai `Save frame -> Start frame` (tanpa penurunan kualitas) atau `First + Last Frame`."
-                )
-                for b in beat_list:
-                    st.markdown(
-                        f"**Klip {b['scene_number']} · {b['role']} ({b['duration_sec']} detik · `{b['flow_action']}`)**"
-                    )
-                    st.code(b["prompt_en"], language="text", wrap_lines=True)
-                    st.caption(f"VO ({b['duration_sec']}d): {b['vo_script_id']} · Teks Layar: `{b['on_screen_text_id']}`")
             else:
-                dur_hint = f"**{target_single_sec}s** (Gemini Omni Flash 1.2)" if is_single_omni else "**8s** (Ingredients to Video)"
                 st.markdown(
-                    f"""
-1. **Download referensi bersih** di samping (`ProductAuthority.jpg` + sudut tambahan bila ada).
-2. Di **Google Flow** -> pilih model **`{bp.flow_model.value}`** -> rasio **9:16** -> durasi {dur_hint} -> upload referensi di **`+`** (mulai dari draft **360p**, lalu *upscale* klip terbaik ke **720p**).
-3. **Copy kotak di bawah -> Paste ke Google Flow -> Generate.**
-""".strip()
+                    "**Cara pakai:** download referensi di samping -> buat tiap scene di Google Flow sesuai langkahnya "
+                    "(ingredient sama di semua scene) -> susun Scene 1 sampai terakhir di CapCut."
                 )
-                st.code(hero_prompt, language="text", wrap_lines=True)
-
-                if is_single_omni and include_native_voice:
-                    with st.expander("Edit cepat naskah suara (0 kuota AI)", icon=":material/edit_note:"):
-                        st.text_area(
-                            "Ubah 1–2 kata VO lalu klik di luar kotak; prompt di atas langsung ikut ter-update:",
-                            value=default_single_vo,
-                            height=90,
-                            key=quick_vo_key,
+                for sp in scene_prompts:
+                    with st.container(border=True):
+                        st.markdown(
+                            f"**Scene {sp['scene_number']} · {sp['role']}** — {sp['duration_sec']} detik · `{sp['flow_action']}`"
                         )
+                        st.markdown("\n".join(f"{i}. {step}" for i, step in enumerate(sp["flow_steps_id"], start=1)))
+                        st.code(sp["prompt_en"], language="text", wrap_lines=True)
+                        st.caption(
+                            f"VO ({sp['vo_word_count']} kata): {sp['vo_script_id']} · Teks layar: `{sp['on_screen_text_id']}`"
+                        )
+                        if sp["flow_action"] == "First + Last Frame" and sp["keyframe_image_prompt_en"]:
+                            st.markdown("Prompt keyframe awal & akhir (mode Gambar):")
+                            st.code(sp["keyframe_image_prompt_en"], language="text", wrap_lines=True)
+
+                all_prompts_txt = format_all_scene_prompts_text(scene_prompts)
+                with st.expander("Salin semua prompt sekaligus", icon=":material/content_copy:"):
+                    st.code(all_prompts_txt, language="text", wrap_lines=True)
+                st.download_button(
+                    "Download semua prompt scene (.txt)",
+                    data=all_prompts_txt.encode("utf-8"),
+                    file_name=f"{record_obj.project_id}_prompt_per_scene.txt",
+                    mime="text/plain",
+                    icon=":material/download:",
+                    width="stretch",
+                    key="btn_dl_scene_prompts_txt",
+                )
 
             with st.container(horizontal=True):
                 regen_hook_clicked = st.button(
@@ -1213,7 +1133,7 @@ if record_obj is not None and comp_obj is not None:
                 new_rec, new_comp, _, new_arts, k_warns = generate_blueprint_service(
                     product_images_bytes=st.session_state.get("cached_product_images", []),
                     profile=st.session_state["talent_profile"],
-                    duration_preset=duration_preset or record_obj.duration_preset,
+                    scene_structure=active_scene_structure,
                     extra_note=effective_extra_note,
                     engine_mode=engine_mode,
                     cfg=cfg,
@@ -1227,7 +1147,6 @@ if record_obj is not None and comp_obj is not None:
                     variation_index=st.session_state["variation_counter"],
                     existing_project_dir=proj_dir,
                     workflow_mode=active_workflow_mode,
-                    flow_model=active_flow_model,
                     audio_strategy=active_audio_strategy,
                     video_goal=active_goal_enum,
                     ugc_format=active_ugc_format,
@@ -1247,15 +1166,15 @@ if record_obj is not None and comp_obj is not None:
                 safe_err = redact_secrets(str(exc), [active_gemini_key, active_or_key])
                 st.error(safe_err, title="Gagal membuat variasi baru", icon=":material/error:")
 
-    # ── Studio Extras: Audio/Caption, Klip 2..N, Hybrid Real & QC, Posting & Performa ──
+    # ── Studio Extras: Audio/Caption, Hybrid Real & QC, Posting & Performa ──
     with st.expander(
-        "Studio Lengkap: Audio MP3, Klip 2–N, Hybrid Real, Skor QC, Jadwal Posting & Performa",
+        "Studio Lengkap: Audio MP3, Hybrid Real, Skor QC, Jadwal Posting & Performa",
         icon=":material/widgets:",
     ):
         tab_vo, tab_scenes, tab_pro, tab_qc, tab_posting, tab_perf = st.tabs(
             [
                 "Suara & Caption",
-                "Klip 2–N & Hybrid Real",
+                "Hybrid Real & Rangkai Scene",
                 "Mode Pro & Storyboard",
                 "QC Scorecard",
                 "Posting Anti-Ban",
@@ -1365,25 +1284,27 @@ if record_obj is not None and comp_obj is not None:
                 st.divider()
 
             st.info(
-                "Rantai klip di **Google Flow Scenebuilder** (tanpa kualitas turun):\n"
-                "- **Kualitas Terbaik (`Save frame -> Start frame`):** Pause klip sebelumnya di frame terakhir -> klik **Save frame as image** -> jadikan **Start frame** klip berikutnya.\n"
-                "- **Perubahan Kondisi (`First + Last Frame` di Veo 3.1):** Kunci keadaan awal & akhir produk.\n"
-                "- **Cepat (`Extend`):** Hanya untuk klip 8s Veo (berjalan di Veo 3.1 Lite).",
-                title="Resep Rantai Klip Scenebuilder",
+                "Setiap scene adalah 1 kali generate di **Google Flow** (maks 15 detik):\n"
+                "- **`New Scene` (default):** generate terpisah dengan ingredient yang sama (`@ProductAuthority` + `@me`) agar produk & talent konsisten.\n"
+                "- **`Save frame -> Start frame`:** pause scene sebelumnya di frame terakhir -> **Save frame** -> jadikan **Start frame** scene berikutnya (sambungan paling mulus).\n"
+                "- **`First + Last Frame`:** kunci kondisi awal & akhir (cocok untuk Before-After atau perubahan posisi produk).\n"
+                "- **`Real Phone Clip`:** rekam HP asli untuk bukti otentik.\n"
+                "Susun Scene 1 sampai terakhir berurutan di CapCut, potong jeda awal/akhir tiap scene.",
+                title="Cara Merangkai Scene",
                 icon=":material/photo_camera:",
             )
-            for scene in bp.scenes[1:]:
-                scene_prompt = (
-                    scene.flow_voice_prompt_en
-                    if (include_native_voice and scene.flow_voice_prompt_en)
-                    else scene.flow_prompt_en
-                )
-                st.markdown(
-                    f"**Klip {scene.scene_number} ({scene.role} · {scene.duration_sec}s · `{scene.flow_action}`)**"
-                )
-                if not is_blocked:
-                    st.code(scene_prompt, language="text", wrap_lines=True)
-                st.caption(f"VO Klip {scene.scene_number}: {scene.vo_script_id}")
+            st.table(
+                [
+                    {
+                        "Scene": sc.scene_number,
+                        "Unsur": sc.role,
+                        "Durasi": f"{sc.duration_sec} detik",
+                        "Cara buat": sc.flow_action,
+                        "Kata VO": count_words(sc.vo_script_id),
+                    }
+                    for sc in bp.scenes
+                ]
+            )
 
         with tab_pro:
             if has_raw_upload:
@@ -1408,14 +1329,14 @@ if record_obj is not None and comp_obj is not None:
                     st.session_state["record"] = record_obj
                     st.rerun()
 
-            st.markdown("**Prompt Nano Banana untuk Membersihkan Packshot (bila foto asli berlatar ramai):**")
-            st.code(fs.nano_banana_clean_packshot_prompt_en, language="text", wrap_lines=True)
+            st.markdown("**Prompt mode Gambar untuk Membersihkan Packshot (bila foto asli berlatar ramai):**")
+            st.code(fs.clean_packshot_image_prompt_en, language="text", wrap_lines=True)
 
-            st.markdown(f"**Prompt Contact Sheet Grid Storyboard ({fs.storyboard_grid_layout} — Nano Banana):**")
+            st.markdown(f"**Prompt Contact Sheet Grid Storyboard ({fs.storyboard_grid_layout} — mode Gambar):**")
             if not is_blocked:
                 st.code(fs.storyboard_grid_prompt_en, language="text", wrap_lines=True)
 
-            st.markdown("**Prompt Frames First + Last (Veo 3.1 State Change):**")
+            st.markdown("**Prompt Frames First + Last (perubahan kondisi):**")
             if not is_blocked:
                 st.code(fs.start_to_end_prompt_en, language="text", wrap_lines=True)
 
@@ -1426,7 +1347,7 @@ if record_obj is not None and comp_obj is not None:
             chosen_grid = st.selectbox("Tata letak panel grid", options=grid_options, index=default_grid_idx, key="select_grid_split_layout")
             trim_pct = st.slider("Buang garis pembatas panel (%)", 0.0, 5.0, 1.5, 0.5, key="slider_grid_trim_pct")
             grid_upload = st.file_uploader(
-                "Upload gambar Contact Sheet Grid hasil Nano Banana",
+                "Upload gambar Contact Sheet Grid hasil mode Gambar",
                 type=["png", "jpg", "jpeg", "webp"],
                 key="grid_splitter_uploader",
             )

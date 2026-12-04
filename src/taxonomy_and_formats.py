@@ -1,4 +1,4 @@
-"""15-Category Taxonomy, 12 UGC Formats, Tempo Validator, Data-Driven CTA, & Variation Engine (T06, T07, T12-T16, T19)."""
+"""15-Category Taxonomy, 6-Element Scene Structures, 12 UGC Formats, Tempo Validator, Data-Driven CTA, & Variation Engine."""
 
 from __future__ import annotations
 
@@ -12,8 +12,9 @@ from typing import Any
 import yaml
 
 from src.schemas import (
+    MAX_FLOW_SCENE_SEC,
+    MIN_FLOW_SCENE_SEC,
     BuyerSegment,
-    FlowModelProfile,
     HookType,
      HookVariant,
     PhoneCaptureInstruction,
@@ -311,7 +312,7 @@ class FormatBeatSpec:
 FORMAT_CATALOG: dict[UGCFormat, FormatBeatSpec] = {
     UGCFormat.PROBLEM_SOLUTION: FormatBeatSpec(
         ugc_format=UGCFormat.PROBLEM_SOLUTION,
-        label_id="Problem → Solution (15–16 dtk)",
+        label_id="Problem → Solution",
         goal=VideoGoal.FAST_SALES,
         recommended_sec_range=(15, 16),
         default_scene_roles=("Hook", "Kriteria Memilih", "Solusi & CTA"),
@@ -319,7 +320,7 @@ FORMAT_CATALOG: dict[UGCFormat, FormatBeatSpec] = {
     ),
     UGCFormat.TIGA_ALASAN: FormatBeatSpec(
         ugc_format=UGCFormat.TIGA_ALASAN,
-        label_id="3 Alasan Beli (20–24 dtk)",
+        label_id="3 Alasan Beli",
         goal=VideoGoal.FAST_SALES,
         recommended_sec_range=(20, 24),
         default_scene_roles=("Hook", "Alasan #1 (Feature→Benefit)", "Alasan #2 & #3 + Bukti", "CTA"),
@@ -327,7 +328,7 @@ FORMAT_CATALOG: dict[UGCFormat, FormatBeatSpec] = {
     ),
     UGCFormat.BALAS_KOMENTAR: FormatBeatSpec(
         ugc_format=UGCFormat.BALAS_KOMENTAR,
-        label_id="Balas Komentar Pembeli (15–20 dtk)",
+        label_id="Balas Komentar Pembeli",
         goal=VideoGoal.FAST_SALES,
         recommended_sec_range=(15, 20),
         default_scene_roles=("Hook Pertanyaan Komentar", "Bukti Jawaban Faktual", "CTA"),
@@ -335,7 +336,7 @@ FORMAT_CATALOG: dict[UGCFormat, FormatBeatSpec] = {
     ),
     UGCFormat.POV: FormatBeatSpec(
         ugc_format=UGCFormat.POV,
-        label_id="POV Situasi Harian (12–15 dtk)",
+        label_id="POV Situasi Harian",
         goal=VideoGoal.FAST_SALES,
         recommended_sec_range=(12, 15),
         default_scene_roles=("Hook POV", "Momen Pakai Produk", "CTA Ringkas"),
@@ -343,7 +344,7 @@ FORMAT_CATALOG: dict[UGCFormat, FormatBeatSpec] = {
     ),
     UGCFormat.BEDAH_DETAIL: FormatBeatSpec(
         ugc_format=UGCFormat.BEDAH_DETAIL,
-        label_id="Bedah Detail Spesifikasi (30–45 dtk)",
+        label_id="Bedah Detail Spesifikasi",
         goal=VideoGoal.EXPLAIN_DETAILS,
         recommended_sec_range=(30, 45),
         default_scene_roles=(
@@ -358,7 +359,7 @@ FORMAT_CATALOG: dict[UGCFormat, FormatBeatSpec] = {
     ),
     UGCFormat.TUTORIAL: FormatBeatSpec(
         ugc_format=UGCFormat.TUTORIAL,
-        label_id="Tutorial / Cara Pakai (20–30 dtk)",
+        label_id="Tutorial / Cara Pakai",
         goal=VideoGoal.EXPLAIN_DETAILS,
         recommended_sec_range=(20, 30),
         default_scene_roles=("Hook Hasil Rapi", "Langkah 1 & 2", "Tips Hindari Salah Pakai", "CTA"),
@@ -366,7 +367,7 @@ FORMAT_CATALOG: dict[UGCFormat, FormatBeatSpec] = {
     ),
     UGCFormat.ASMR_DETAIL: FormatBeatSpec(
         ugc_format=UGCFormat.ASMR_DETAIL,
-        label_id="ASMR Tekstur & Detail (10–15 dtk)",
+        label_id="ASMR Tekstur & Detail",
         goal=VideoGoal.EXPLAIN_DETAILS,
         recommended_sec_range=(10, 15),
         default_scene_roles=("Hook Suara/Tekstur", "Macro Detail Spek", "CTA Tenang"),
@@ -374,7 +375,7 @@ FORMAT_CATALOG: dict[UGCFormat, FormatBeatSpec] = {
     ),
     UGCFormat.REASON_TO_BELIEVE: FormatBeatSpec(
         ugc_format=UGCFormat.REASON_TO_BELIEVE,
-        label_id="Kenapa Harus Pakai / Reason-to-Believe (24–35 dtk)",
+        label_id="Kenapa Harus Pakai / Reason-to-Believe",
         goal=VideoGoal.WHY_BUY,
         recommended_sec_range=(24, 35),
         default_scene_roles=(
@@ -388,7 +389,7 @@ FORMAT_CATALOG: dict[UGCFormat, FormatBeatSpec] = {
     ),
     UGCFormat.MITOS_FAKTA: FormatBeatSpec(
         ugc_format=UGCFormat.MITOS_FAKTA,
-        label_id="Mitos vs Fakta Produk (20–24 dtk)",
+        label_id="Mitos vs Fakta Produk",
         goal=VideoGoal.WHY_BUY,
         recommended_sec_range=(20, 24),
         default_scene_roles=("Hook 'Katanya...'", "Fakta #1 Terverifikasi", "Fakta #2 + Bukti", "CTA"),
@@ -396,7 +397,7 @@ FORMAT_CATALOG: dict[UGCFormat, FormatBeatSpec] = {
     ),
     UGCFormat.DAY_IN_MY_LIFE: FormatBeatSpec(
         ugc_format=UGCFormat.DAY_IN_MY_LIFE,
-        label_id="Day-in-My-Life Rutinitas (20–30 dtk)",
+        label_id="Day-in-My-Life Rutinitas",
         goal=VideoGoal.AWARENESS_UGC,
         recommended_sec_range=(20, 30),
         default_scene_roles=("Hook Aktivitas Pagi", "Momen Pakai #1", "Momen Pakai #2", "CTA Santai"),
@@ -404,7 +405,7 @@ FORMAT_CATALOG: dict[UGCFormat, FormatBeatSpec] = {
     ),
     UGCFormat.FIRST_IMPRESSION: FormatBeatSpec(
         ugc_format=UGCFormat.FIRST_IMPRESSION,
-        label_id="First Impression / Unboxing Jujur (18–25 dtk)",
+        label_id="First Impression / Unboxing Jujur",
         goal=VideoGoal.AWARENESS_UGC,
         recommended_sec_range=(18, 25),
         default_scene_roles=("Hook Kesan Pertama", "Detail Kejutan + Catatan Jujur", "CTA"),
@@ -412,7 +413,7 @@ FORMAT_CATALOG: dict[UGCFormat, FormatBeatSpec] = {
     ),
     UGCFormat.IDE_KADO: FormatBeatSpec(
         ugc_format=UGCFormat.IDE_KADO,
-        label_id="Rekomendasi Ide Kado (15–20 dtk)",
+        label_id="Rekomendasi Ide Kado",
         goal=VideoGoal.AWARENESS_UGC,
         recommended_sec_range=(15, 20),
         default_scene_roles=("Hook Cocok Buat Siapa", "Alasan Bakal Terpakai & Kemasan", "CTA"),
@@ -450,34 +451,192 @@ def recommend_formats_for_goal(goal: VideoGoal) -> list[FormatBeatSpec]:
     return [FORMAT_CATALOG[fmt] for fmt in GOAL_RECOMMENDED_FORMATS.get(goal, [UGCFormat.PROBLEM_SOLUTION])]
 
 
-# ── Tempo & Flow Duration Validator (T01, T07) ───────────────────────────────
+# ── 6-Element Scene Structure (Hook → Pain → Detail → Solusi → Before-After → CTA) ──
+@dataclass(frozen=True)
+class SceneElementSpec:
+    key: str
+    label_id: str
+    sensitive_label_id: str
+    default_sec: int
+    shot_role: str
+    vo_guide_id: str
+    on_screen_guide_id: str
+
+
+SCENE_ELEMENT_ORDER: tuple[str, ...] = ("hook", "pain", "detail", "solusi", "before_after", "cta")
+
+SCENE_ELEMENTS: dict[str, SceneElementSpec] = {
+    "hook": SceneElementSpec(
+        key="hook",
+        label_id="Hook",
+        sensitive_label_id="Hook",
+        default_sec=4,
+        shot_role="hook",
+        vo_guide_id="Kalimat pembuka <=8 kata yang langsung menyentil; produk terlihat di detik 0–1, tanpa 'Halo guys'.",
+        on_screen_guide_id="Teks hook <=6 kata.",
+    ),
+    "pain": SceneElementSpec(
+        key="pain",
+        label_id="Pain Point",
+        sensitive_label_id="Pain Point",
+        default_sec=6,
+        shot_role="pain",
+        vo_guide_id=(
+            "Keluhan harian yang relatable dan ringan (bukan cerita sedih/krisis karangan, "
+            "tanpa menjelekkan produk/merek lain, tanpa klaim penyakit)."
+        ),
+        on_screen_guide_id="Teks masalah <=6 kata, mis. 'Sering ngalamin ini?'",
+    ),
+    "detail": SceneElementSpec(
+        key="detail",
+        label_id="Detail Produk",
+        sensitive_label_id="Detail Produk",
+        default_sec=8,
+        shot_role="detail",
+        vo_guide_id="1–2 fitur terverifikasi dari Claim Ledger (bahan, ukuran, isi, konstruksi) — sebut fiturnya, bukan janji hasil.",
+        on_screen_guide_id="Nama fitur/spek terverifikasi <=6 kata.",
+    ),
+    "solusi": SceneElementSpec(
+        key="solusi",
+        label_id="Solusi",
+        sensitive_label_id="Solusi",
+        default_sec=7,
+        shot_role="demo",
+        vo_guide_id="Fitur -> manfaat harian -> bukti: tunjukkan cara produk menjawab pain point di atas.",
+        on_screen_guide_id="Manfaat harian <=6 kata.",
+    ),
+    "before_after": SceneElementSpec(
+        key="before_after",
+        label_id="Before-After",
+        sensitive_label_id="Sebelum–Sesudah Rutinitas",
+        default_sec=7,
+        shot_role="before_after",
+        vo_guide_id=(
+            "Bandingkan SITUASI sebelum & sesudah memakai produk (ribet -> praktis, berantakan -> rapi). "
+            "DILARANG hasil di wajah/kulit/tubuh, angka hasil, atau produk/merek lain."
+        ),
+        on_screen_guide_id="Kontras situasi <=6 kata, mis. 'Dulu ribet, sekarang ringkas'.",
+    ),
+    "cta": SceneElementSpec(
+        key="cta",
+        label_id="CTA",
+        sensitive_label_id="CTA",
+        default_sec=5,
+        shot_role="cta",
+        vo_guide_id="Ajakan ke keranjang; urgensi/social proof HANYA dari data promo nyata, selain itu CTA edukatif netral.",
+        on_screen_guide_id="Arahan keranjang/komentar <=6 kata.",
+    ),
+}
+
+
+@dataclass(frozen=True)
+class SceneStructureSpec:
+    key: str
+    label_id: str
+    scenes: tuple[tuple[str, ...], ...]
+
+
+SCENE_STRUCTURES: dict[str, SceneStructureSpec] = {
+    "6_scene": SceneStructureSpec(
+        key="6_scene",
+        label_id="6 scene · 1 unsur per scene (default)",
+        scenes=(("hook",), ("pain",), ("detail",), ("solusi",), ("before_after",), ("cta",)),
+    ),
+    "4_scene": SceneStructureSpec(
+        key="4_scene",
+        label_id="4 scene · Hook+Pain & Solusi+Before-After digabung",
+        scenes=(("hook", "pain"), ("detail",), ("solusi", "before_after"), ("cta",)),
+    ),
+    "3_scene": SceneStructureSpec(
+        key="3_scene",
+        label_id="3 scene · ringkas (2 unsur per scene)",
+        scenes=(("hook", "pain"), ("detail", "solusi"), ("before_after", "cta")),
+    ),
+}
+DEFAULT_SCENE_STRUCTURE = "6_scene"
+
+
+def resolve_scene_structure(key_or_label: str | None = None) -> SceneStructureSpec:
+    """Resolve a structure by key or label (falls back to the 6-scene default)."""
+    raw = (key_or_label or "").strip()
+    if raw in SCENE_STRUCTURES:
+        return SCENE_STRUCTURES[raw]
+    for spec in SCENE_STRUCTURES.values():
+        if raw and raw == spec.label_id:
+            return spec
+    m = re.search(r"\b([346])\s*scene", raw.lower())
+    if m and f"{m.group(1)}_scene" in SCENE_STRUCTURES:
+        return SCENE_STRUCTURES[f"{m.group(1)}_scene"]
+    return SCENE_STRUCTURES[DEFAULT_SCENE_STRUCTURE]
+
+
+def structure_for_scene_count(scene_count: int) -> SceneStructureSpec:
+    """Pick the structure matching a scene count (nearest by count, never dropping an element)."""
+    for spec in SCENE_STRUCTURES.values():
+        if len(spec.scenes) == scene_count:
+            return spec
+    if scene_count >= 5:
+        return SCENE_STRUCTURES["6_scene"]
+    return SCENE_STRUCTURES["3_scene"] if scene_count <= 3 else SCENE_STRUCTURES["4_scene"]
+
+
+def normalize_scene_elements(raw: list[str] | tuple[str, ...] | None) -> list[str]:
+    """Map free-form element names (from an LLM or legacy role labels) onto the 6 canonical keys, in story order."""
+    aliases = {
+        "hook": "hook",
+        "pain": "pain",
+        "pain_point": "pain",
+        "painpoint": "pain",
+        "masalah": "pain",
+        "keluhan": "pain",
+        "detail": "detail",
+        "detail_produk": "detail",
+        "produk_detail": "detail",
+        "solusi": "solusi",
+        "solution": "solusi",
+        "before_after": "before_after",
+        "before-after": "before_after",
+        "beforeafter": "before_after",
+        "sebelum_sesudah": "before_after",
+        "cta": "cta",
+    }
+    found: set[str] = set()
+    for item in raw or []:
+        key = re.sub(r"[\s/]+", "_", str(item).strip().lower())
+        if key in aliases:
+            found.add(aliases[key])
+    return [k for k in SCENE_ELEMENT_ORDER if k in found]
+
+
+def scene_role_label(elements: list[str] | tuple[str, ...], is_sensitive: bool = False) -> str:
+    """Human label for a (possibly blended) scene, e.g. 'Hook + Pain Point'."""
+    labels = []
+    for key in elements:
+        spec = SCENE_ELEMENTS.get(key)
+        if spec:
+            labels.append(spec.sensitive_label_id if is_sensitive else spec.label_id)
+    return " + ".join(labels) or "Scene"
+
+
+def default_scene_duration(elements: list[str] | tuple[str, ...]) -> int:
+    """Default length for a scene covering `elements`, capped to the per-generation Flow limit."""
+    total = sum(SCENE_ELEMENTS[k].default_sec for k in elements if k in SCENE_ELEMENTS) or 6
+    return max(MIN_FLOW_SCENE_SEC, min(MAX_FLOW_SCENE_SEC, total))
+
+
+# ── Tempo & Scene Duration Validator (T07) ───────────────────────────────────
 def max_words_for_duration(duration_sec: int, words_per_sec: float = WORDS_PER_SEC_TARGET) -> int:
     """Calculate safe spoken Indonesian word cap leaving speech finish buffer (2.3 words/sec)."""
     return max(5, int(round(duration_sec * words_per_sec)))
 
 
-def validate_and_calibrate_flow_duration(
-    vo_word_count: int,
-    requested_duration_sec: int,
-    flow_model: FlowModelProfile,
-    uses_ingredients: bool = False,
-) -> int:
-    """Calibrate duration strictly to valid capabilities of the chosen Google Flow model (T01, T07)."""
-    natural_dur = max(3, int(round((vo_word_count / WORDS_PER_SEC_TARGET) + SPEECH_END_BUFFER_SEC))) if vo_word_count > 0 else requested_duration_sec
-
-    if flow_model == FlowModelProfile.OMNI_1_2:
-        chosen = max(requested_duration_sec, natural_dur) if vo_word_count > 0 else requested_duration_sec
-        return max(3, min(15, chosen))
-
-    # Veo 3.1 family: Ingredients to Video is strictly 8s; Frames/Text is {4, 6, 8}s
-    if uses_ingredients:
-        return 8
-    target = natural_dur if vo_word_count > 0 else requested_duration_sec
-    if target <= 4:
-        return 4
-    if target <= 6:
-        return 6
-    return 8
+def calibrate_scene_duration(vo_word_count: int, requested_duration_sec: int) -> int:
+    """Lengthen a scene just enough for its VO at 2.3 words/sec, always within the 3–15 s Flow limit."""
+    natural_dur = (
+        int(round((vo_word_count / WORDS_PER_SEC_TARGET) + SPEECH_END_BUFFER_SEC)) if vo_word_count > 0 else 0
+    )
+    chosen = max(int(requested_duration_sec or 0), natural_dur)
+    return max(MIN_FLOW_SCENE_SEC, min(MAX_FLOW_SCENE_SEC, chosen))
 
 
 def trim_vo_to_word_budget(vo_text: str, max_words: int) -> str:
@@ -768,19 +927,33 @@ def compute_fingerprint_similarity(fp_a: dict[str, Any], fp_b: dict[str, Any]) -
     return round(0.45 * vo_sim + 0.25 * shot_sim + 0.30 * attr_sim, 3)
 
 
+def _shot_fits_category(shot: dict[str, Any], taxonomy_spec: CategorySpec | None, product_key: str = "") -> bool:
+    """Keep category-specific shots (drop on hand, fabric drape, sitting) away from products they don't fit."""
+    cats = shot.get("categories")
+    if cats and not (taxonomy_spec and taxonomy_spec.taxonomy_id in cats):
+        return False
+    needs = shot.get("requires_keywords")
+    if needs and not any(k in (product_key or "").lower() for k in needs):
+        return False
+    return True
+
+
 def select_variation_recipe(
     product_key: str,
     variation_index: int = 0,
-    scene_count: int = 3,
+    scene_count: int = 6,
     taxonomy_spec: CategorySpec | None = None,
     preferred_goal: VideoGoal = VideoGoal.FAST_SALES,
     preferred_format: UGCFormat | None = None,
     buyer_segment: BuyerSegment = BuyerSegment.UMUM,
     past_fingerprints: list[dict[str, Any]] | None = None,
+    scene_plan: list[tuple[str, ...]] | tuple[tuple[str, ...], ...] | None = None,
 ) -> dict[str, Any]:
-    """Select a diverse combination of shots, setting, light, outfit, format, hook, & duration (T06)."""
+    """Select a diverse combination of shots (one per story element), setting, light, outfit, format & hook (T06)."""
     lib = load_shot_library()
-    shots = lib.get("shots", [])
+    shots = [s for s in lib.get("shots", []) if _shot_fits_category(s, taxonomy_spec, product_key)]
+    plan = [tuple(p) for p in (scene_plan or structure_for_scene_count(scene_count).scenes)]
+    plan_durations = [default_scene_duration(p) for p in plan]
     settings_pool = lib.get("settings_pool", [])
     outfits_pool = lib.get("outfits_pool", [])
     lighting_pool = lib.get("lighting_pool", [])
@@ -823,34 +996,22 @@ def select_variation_recipe(
 
         light_cue = lighting_pool[(base_hash + step * 3) % len(lighting_pool)]
 
-        # Pick distinct shots per scene role
-        selected_shots: list[dict[str, Any]] = []
-        for idx in range(scene_count):
-            if idx == 0:
-                pool = by_role.get("hook", shots)
-            elif idx == scene_count - 1:
-                pool = by_role.get("cta", shots)
-            elif idx == 1:
-                pool = by_role.get("criteria", shots)
-            elif idx == 2:
-                pool = by_role.get("detail", shots) + by_role.get("demo", [])
-            else:
-                pool = by_role.get("lifestyle", []) + by_role.get("objection", shots)
-            chosen_shot = pool[(seed + idx * 3 + step) % len(pool)]
-            selected_shots.append(chosen_shot)
-
-        # Vary target 1-clip Omni duration across {10, 12, 14, 15}s so Shopee never flags identical clip lengths
-        omni_single_durations = [12, 15, 10, 14, 11, 13]
-        target_omni_sec = omni_single_durations[step % len(omni_single_durations)]
+        # Pick one distinct shot per story element (Hook, Pain, Detail, Solusi, Before-After, CTA)
+        element_shots: dict[str, dict[str, Any]] = {}
+        for e_idx, elem in enumerate(SCENE_ELEMENT_ORDER):
+            role = SCENE_ELEMENTS[elem].shot_role
+            pool = by_role.get(role) or by_role.get("lifestyle") or shots
+            element_shots[elem] = pool[(seed + e_idx * 3 + step) % len(pool)]
+        selected_shots = [element_shots[p[0]] for p in plan]
 
         cand_fp = compute_video_fingerprint(
             ugc_format=chosen_format.value,
             hook_type=chosen_hook_type.value,
-            durations=[target_omni_sec],
+            durations=plan_durations,
             setting_en=setting_item["en_phrase"],
             camera_list=[s["camera"] for s in selected_shots],
             outfit=outfit,
-            ending_shot_id=selected_shots[-1]["id"],
+            ending_shot_id=element_shots["cta"]["id"],
             vo_text=f"{chosen_format.value} {chosen_hook_type.value} {setting_item['id']} step_{step}",
             shot_ids=[s["id"] for s in selected_shots],
         )
@@ -859,7 +1020,7 @@ def select_variation_recipe(
         max_sim = max((compute_fingerprint_similarity(cand_fp, old) for old in recent), default=0.0)
         # Ensure consecutive video never repeats the exact same ending gesture shot
         repeated_last_ending = bool(
-            recent and recent[-1].get("ending_shot_id") == selected_shots[-1]["id"]
+            recent and recent[-1].get("ending_shot_id") == element_shots["cta"]["id"]
         )
 
         recipe = {
@@ -874,8 +1035,9 @@ def select_variation_recipe(
             "outfit_id": outfit,
             "lighting_en": light_cue,
             "shots": selected_shots,
-            "ending_shot_id": selected_shots[-1]["id"],
-            "target_omni_duration_sec": target_omni_sec,
+            "element_shots": element_shots,
+            "scene_plan": plan,
+            "ending_shot_id": element_shots["cta"]["id"],
             "estimated_similarity": max_sim,
         }
         if max_sim < best_max_sim:

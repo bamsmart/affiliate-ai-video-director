@@ -9,7 +9,7 @@ from PIL import Image
 from src.blueprint_engine import (
     apply_regenerated_hook,
     audit_commercial_story_pillars,
-    compose_full_15s_flow_prompt,
+    compose_scene_prompts,
     count_words,
     detect_flow_prompt_hallucination_risks,
     enforce_commercial_mechanisms,
@@ -29,7 +29,7 @@ from src.prompts import (
     build_offline_demo_blueprint,
     build_offline_demo_regenerated_hook,
 )
-from src.schemas import FlowModelProfile, PersonaStyle, PlatformMode, TalentPresence, TalentSavedProfile
+from src.schemas import PersonaStyle, PlatformMode, TalentPresence, TalentSavedProfile
 from src.srt_export import build_srt_from_blueprint
 from src.talent_store import (
     delete_avatar_photo,
@@ -100,7 +100,7 @@ def test_anti_hallucination_product_leg_lock_and_indonesian_avatar_lock():
         avatar_flow_tag="",
         visual_notes="Kaos polos hitam rapi",
     )
-    raw = build_offline_demo_blueprint(avatar_prof, scene_count=3)
+    raw = build_offline_demo_blueprint(avatar_prof, scene_structure="6_scene")
     raw.scenes[0].flow_prompt_en = (
         "A Caucasian man walks toward the table, picks up a red bottle with a black cap, "
         "opens the door and is unfolding the beige TrailTop chair on the bright green grass while "
@@ -135,9 +135,9 @@ def test_anti_hallucination_product_leg_lock_and_indonesian_avatar_lock():
     assert s2e.count(POSITIVE_CLEAN_FRAME_SUFFIX) == 1
     assert detect_flow_prompt_hallucination_risks(s2e) == []
 
-    assert enforced_twice.flow_setup.storyboard_grid_layout == "2x2"
+    assert enforced_twice.flow_setup.storyboard_grid_layout == "3x2"
     grid_p = enforced_twice.flow_setup.storyboard_grid_prompt_en
-    assert "2x2" in grid_p
+    assert "3x2" in grid_p
     assert "@ProductAuthority" in grid_p
     assert " @me " in grid_p
     assert POSITIVE_CLEAN_FRAME_SUFFIX in grid_p
@@ -170,7 +170,7 @@ def test_anti_hallucination_product_leg_lock_and_indonesian_avatar_lock():
         talent_presence=TalentPresence.AVATAR_MALE_ID,
         avatar_flow_tag="@me, berkacamata, kaos hitam",
     )
-    raw_traits = build_offline_demo_blueprint(traits_prof, scene_count=3)
+    raw_traits = build_offline_demo_blueprint(traits_prof, scene_structure="6_scene")
     enforced_traits = enforce_commercial_mechanisms(
         raw_traits,
         is_faceless=False,
@@ -191,30 +191,28 @@ def test_anti_hallucination_product_leg_lock_and_indonesian_avatar_lock():
 def test_enforces_visual_bible_specific_flow_actions_and_platform_terms():
     assert "DILARANG memvisualisasikan produk yang sedang dipromosikan dalam keadaan rusak" in COMMERCIAL_DIRECTOR_SYSTEM_PROMPT
 
-    raw = build_offline_demo_blueprint(
-        TalentSavedProfile(),
-        scene_count=5,
-        flow_model=FlowModelProfile.VEO_3_1_FAST,
-    )
+    raw = build_offline_demo_blueprint(TalentSavedProfile(), scene_structure="6_scene")
     raw.scenes[0].flow_action = "WrongAction"
     raw.scenes[1].flow_action = "Extend"
     raw.scenes[1].flow_prompt_en = '[Visual Bible: Studio] Slow push-in shot with @ProductAuthority.'
     raw.scenes[2].flow_action = "Save frame -> Start frame"
     raw.scenes[2].flow_prompt_en = "Macro close-up shot focusing on material."
-    raw.scenes[4].vo_script_id = "Detail lengkapnya ada di komentar, langsung cek Keranjang Kuning ya!"
+    raw.scenes[5].vo_script_id = "Detail lengkapnya ada di komentar, langsung cek Keranjang Kuning ya!"
 
     enforced = enforce_commercial_mechanisms(
         raw,
         is_faceless=True,
         platform_mode=PlatformMode.SHOPEE,
-        flow_model=FlowModelProfile.VEO_3_1_FAST,
     )
     assert enforced.flow_setup.aspect_ratio == "9:16"
     assert enforced.scenes[0].flow_action == "New Scene"
-    assert enforced.scenes[1].flow_action == "Extend"
-    assert enforced.scenes[1].flow_prompt_en.startswith("Seamless continuation from the previous frame,")
+    # Model-specific 'Extend' is gone: each scene is its own generation by default
+    assert enforced.scenes[1].flow_action == "New Scene"
     assert enforced.scenes[2].flow_action == "Save frame -> Start frame"
-    assert "Keranjang Oranye" in enforced.scenes[4].vo_script_id
+    assert "Keranjang Oranye" in enforced.scenes[5].vo_script_id
+    assert [s.elements for s in enforced.scenes] == [
+        ["hook"], ["pain"], ["detail"], ["solusi"], ["before_after"], ["cta"]
+    ]
 
     for s in enforced.scenes:
         assert "jump to" not in s.flow_action.lower()
@@ -223,12 +221,12 @@ def test_enforces_visual_bible_specific_flow_actions_and_platform_terms():
         assert "[" not in s.flow_prompt_en and "]" not in s.flow_prompt_en
         assert '"' not in s.flow_prompt_en
         assert s.flow_prompt_en.endswith(POSITIVE_CLEAN_FRAME_SUFFIX)
-        assert s.duration_sec in (4, 6, 8)
-        assert count_words(s.vo_script_id) <= 18
+        assert 3 <= s.duration_sec <= 15
+        assert count_words(s.vo_script_id) <= round(s.duration_sec * 2.3)
 
 
 def test_srt_builder_and_persistent_hook_history(tmp_path: Path):
-    bp = enforce_commercial_mechanisms(build_offline_demo_blueprint(TalentSavedProfile(), scene_count=3))
+    bp = enforce_commercial_mechanisms(build_offline_demo_blueprint(TalentSavedProfile(), scene_structure="6_scene"))
     srt_text = build_srt_from_blueprint(bp, max_words_per_cue=4)
     assert "00:00:00,000 -->" in srt_text
     assert "1\n" in srt_text
@@ -245,7 +243,7 @@ def test_srt_builder_and_persistent_hook_history(tmp_path: Path):
 
 def test_regenerate_hook_changes_scene_1_and_updates_full_vo():
     bp = enforce_commercial_mechanisms(
-        build_offline_demo_blueprint(TalentSavedProfile(), scene_count=3, variation_index=0)
+        build_offline_demo_blueprint(TalentSavedProfile(), scene_structure="6_scene", variation_index=0)
     )
     old_hook = bp.scenes[0].vo_script_id
     regen_payload = build_offline_demo_regenerated_hook(bp, variation_index=1)
@@ -311,7 +309,9 @@ def test_affiliate_video_director_pro_skill_and_system_prompt():
         assert ref_p.is_file() and len(ref_p.read_text(encoding="utf-8").strip()) > 200
 
     assert "Affiliate Video Director Pro" in COMMERCIAL_DIRECTOR_SYSTEM_PROMPT
-    assert "Gemini Omni Flash 1.2" in COMMERCIAL_DIRECTOR_SYSTEM_PROMPT
+    assert "maksimal 15 detik" in COMMERCIAL_DIRECTOR_SYSTEM_PROMPT
+    for model_name in ("Omni", "Veo", "Nano Banana"):
+        assert model_name not in COMMERCIAL_DIRECTOR_SYSTEM_PROMPT
     assert "Claim Ledger" in COMMERCIAL_DIRECTOR_SYSTEM_PROMPT
     assert POSITIVE_CLEAN_FRAME_SUFFIX in COMMERCIAL_DIRECTOR_SYSTEM_PROMPT
 
@@ -333,13 +333,17 @@ def test_avatar_photo_persistence_and_talking_voice_prompt(tmp_path: Path):
 
     prof = TalentSavedProfile()
     bp = enforce_commercial_mechanisms(
-        build_offline_demo_blueprint(prof, scene_count=3, variation_index=0),
+        build_offline_demo_blueprint(prof, scene_structure="6_scene", variation_index=0),
         is_faceless=False,
         profile=prof,
     )
     for sc in bp.scenes:
         vp = sc.flow_voice_prompt_en
         assert vp.count("@ProductAuthority") == 1
+        if sc.elements == ["before_after"] and bp.product_analysis.is_sensitive_category:
+            # Sensitive categories: before-after is a situation contrast on hands & tabletop only, no face
+            assert "@me" not in vp and "tabletop only" in vp
+            continue
         assert vp.count("@me") == 1
         assert " @me " in vp
         assert "says in natural casual indonesian" in vp.lower()
@@ -352,14 +356,17 @@ def test_avatar_photo_persistence_and_talking_voice_prompt(tmp_path: Path):
     updated = apply_regenerated_hook(bp, regen_payload, is_faceless=False, profile=prof)
     assert updated.scenes[0].vo_script_id in updated.scenes[0].flow_voice_prompt_en
 
-    full_15s = compose_full_15s_flow_prompt(bp, profile=prof, include_voice=True)
-    assert "15-second" in full_15s and "smooth continuous single-take pacing" in full_15s
-    assert "before-and-after" not in full_15s.lower()
-    assert full_15s.count("@ProductAuthority") == 1
-    assert full_15s.count("@me") == 1
-    assert " @me " in full_15s
-    assert "says in natural casual indonesian" in full_15s.lower()
-    assert "[" not in full_15s and "]" not in full_15s and '"' not in full_15s
+    scene_prompts = compose_scene_prompts(bp, profile=prof, include_voice=True)
+    assert len(scene_prompts) == 6
+    for sp in scene_prompts:
+        prompt = sp["prompt_en"]
+        assert f"{sp['duration_sec']}-second" in prompt
+        assert 3 <= sp["duration_sec"] <= 15
+        assert "before-and-after" not in prompt.lower()
+        assert " @me " in prompt or sp["elements"] == ["before_after"]
+        assert "says in natural casual indonesian" in prompt.lower()
+        assert "[" not in prompt and "]" not in prompt and '"' not in prompt
+        assert sp["flow_steps_id"], "every scene must come with Google Flow steps"
 
     delete_avatar_photo(prof_dir)
     assert get_saved_avatar_photo_path(prof_dir) is None
@@ -367,14 +374,23 @@ def test_avatar_photo_persistence_and_talking_voice_prompt(tmp_path: Path):
 
 def test_commercial_story_pillars_cover_all_pillars():
     prof = TalentSavedProfile()
-    for sc_count in (3, 5, 7):
+    for structure in ("6_scene", "4_scene", "3_scene"):
         bp = enforce_commercial_mechanisms(
-            build_offline_demo_blueprint(prof, scene_count=sc_count, variation_index=0),
+            build_offline_demo_blueprint(prof, scene_structure=structure, variation_index=0),
             is_faceless=False,
             profile=prof,
         )
         pillars = audit_commercial_story_pillars(bp)
-        assert all(pillars.values()), f"Scene count {sc_count} missing pillar: {pillars}"
+        assert all(pillars.values()), f"Structure {structure} missing pillar: {pillars}"
+        covered = [e for s in bp.scenes for e in s.elements]
+        assert covered == ["hook", "pain", "detail", "solusi", "before_after", "cta"]
+        assert all(3 <= s.duration_sec <= 15 for s in bp.scenes)
+        if structure != "6_scene":
+            # Blended scenes time each element explicitly inside the single <=15 s prompt
+            assert any(len(s.elements) == 2 for s in bp.scenes)
+            blended = next(s for s in bp.scenes if len(s.elements) == 2)
+            assert "-0s" not in blended.flow_voice_prompt_en
+            assert "(0-" in blended.flow_voice_prompt_en and ", then " in blended.flow_voice_prompt_en
 
 
 def test_clean_multi_reference_export(tmp_path: Path):
@@ -400,33 +416,34 @@ def test_outdoor_chair_gets_medium_shot_physical_blocking_and_outdoor_ambience()
     profile = TalentSavedProfile()
     bp = build_offline_demo_blueprint(
         profile=profile,
-        scene_count=3,
+        scene_structure="6_scene",
         extra_note="Kursi Lipat Outdoor Seekday Premium",
         platform_mode=PlatformMode.SHOPEE,
     )
     dup_claim = "Rangka baja kokoh menahan beban 150 kg."
-    scenes = [
-        bp.scenes[0].model_copy(
-            update={"vo_script_id": "Sebelum beli kursi teras, cek rangka penopangnya dulu."}
-        ),
-        bp.scenes[1].model_copy(update={"vo_script_id": f"Ini Seekday. {dup_claim}"}),
-        bp.scenes[2].model_copy(update={"vo_script_id": f"{dup_claim} Cek detailnya di Keranjang Oranye."}),
-    ]
+    scenes = list(bp.scenes)
+    scenes[0] = scenes[0].model_copy(
+        update={"vo_script_id": "Sebelum beli kursi teras, cek rangka penopangnya dulu."}
+    )
+    scenes[2] = scenes[2].model_copy(update={"vo_script_id": f"Ini Seekday. {dup_claim}"})
+    scenes[5] = scenes[5].model_copy(update={"vo_script_id": f"{dup_claim} Cek detailnya di Keranjang Oranye."})
     chair_bp = bp.model_copy(update={"scenes": scenes})
 
     fixed = enforce_commercial_mechanisms(chair_bp, platform_mode=PlatformMode.SHOPEE, profile=profile)
-    full_15s = compose_full_15s_flow_prompt(fixed, profile=profile)
-    low = full_15s.lower()
+    prompts = compose_scene_prompts(fixed, profile=profile)
+    by_elem = {sp["elements"][0]: sp["prompt_en"] for sp in prompts}
 
-    assert "medium shot" in low
-    assert "subtle natural outdoor breeze ambience" in low
-    assert "sits comfortably on @ProductAuthority" in full_15s
-    assert "before-and-after" not in low
-    assert full_15s.count("150 kg") == 1
-    assert "Keranjang Oranye" in full_15s
-    assert full_15s.count("@me") == 1
-    assert full_15s.count("@ProductAuthority") == 1
-    assert detect_flow_prompt_hallucination_risks(full_15s) == []
+    assert "medium shot" in by_elem["detail"].lower()
+    assert "sits comfortably on @ProductAuthority" in by_elem["detail"]
+    for sp in prompts:
+        low = sp["prompt_en"].lower()
+        assert "subtle natural outdoor breeze ambience" in low
+        assert "before-and-after" not in low
+        assert sp["prompt_en"].count("@me") == 1
+        assert sp["prompt_en"].count("@ProductAuthority") == 1
+        assert detect_flow_prompt_hallucination_risks(sp["prompt_en"]) == []
+    assert "Keranjang Oranye" in by_elem["cta"]
+    assert fixed.capcut_finishing.full_vo_script_id.count("150 kg") == 1
 
 
 def test_speech_orthography_units_pacing_and_override_vo() -> None:
@@ -441,15 +458,8 @@ def test_speech_orthography_units_pacing_and_override_vo() -> None:
 
     assert estimate_spoken_duration_sec(" ".join(["kata"] * 39))[2] == "terlalu_panjang"
 
-    prof = TalentSavedProfile()
-    bp = enforce_commercial_mechanisms(
-        build_offline_demo_blueprint(prof, scene_count=3),
-        profile=prof,
-    )
-    custom_vo = "Naskah cepat custom hemat kuota, langsung cek Keranjang Oranye."
-    overridden = compose_full_15s_flow_prompt(bp, profile=prof, override_vo_id=custom_vo)
-    assert custom_vo in overridden
-    assert bp.scenes[0].vo_script_id not in overridden
+    # Flow reference tags never leak into spoken VO
+    assert normalize_indonesian_speech_orthography("Sesuai foto @ProductAuthority asli") == "Sesuai foto asli"
 
 
 def test_resolve_default_tts_settings_matches_avatar_and_persona() -> None:
@@ -471,15 +481,12 @@ def test_resolve_default_tts_settings_matches_avatar_and_persona() -> None:
 def test_google_flow_6_part_formula_order_and_separate_audio_sentence() -> None:
     prof = TalentSavedProfile()
     bp = enforce_commercial_mechanisms(
-        build_offline_demo_blueprint(prof, scene_count=3),
+        build_offline_demo_blueprint(prof, scene_structure="6_scene"),
         profile=prof,
     )
-    full_15s = compose_full_15s_flow_prompt(bp, profile=prof)
-    scene0_8s = bp.scenes[0].flow_voice_prompt_en
-
-    for prompt in (full_15s, scene0_8s):
+    for prompt in (sp["prompt_en"] for sp in compose_scene_prompts(bp, profile=prof)):
         low = prompt.lower()
-        idx_subj_action = low.index("featuring @me")
+        idx_subj_action = low.index("featuring ")
         idx_prod = low.index("@productauthority")
         idx_setting = low.index("set in ")
         idx_camera = low.index("9:16 vertical")

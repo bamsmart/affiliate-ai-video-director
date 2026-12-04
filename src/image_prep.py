@@ -15,7 +15,7 @@ class IngredientCleanlinessReport:
     has_promo_badge_risk: bool = False
     has_busy_border_risk: bool = False
     warnings: list[str] = field(default_factory=list)
-    nano_banana_packshot_prompt_en: str = (
+    clean_packshot_image_prompt_en: str = (
         "Clean uncropped studio packshot of @ProductAuthority centered on a plain neutral light gray surface, "
         "whole product including bottom base visible, soft even daylight. "
         "Clean unbranded background, plain surfaces, blank screens."
@@ -54,7 +54,7 @@ def inspect_ingredient_cleanliness(img_bytes: bytes) -> IngredientCleanlinessRep
                 report.has_promo_badge_risk = True
                 report.warnings.append(
                     "Terdeteksi warna mencolok mirip banner promo/badge seller di tepi foto produk. "
-                    "Hapus badge/watermark terlebih dahulu (atau buat packshot bersih di Nano Banana) agar Google Flow tidak meniru teks promo ke dalam video."
+                    "Hapus badge/watermark terlebih dahulu (atau buat packshot bersih di mode Gambar Google Flow) agar Google Flow tidak meniru teks promo ke dalam video."
                 )
 
             stat = ImageStat.Stat(top_strip)
@@ -150,7 +150,7 @@ def split_storyboard_grid(
     rows: int = 2,
     trim_margin_pct: float = 0.015,
 ) -> list[bytes]:
-    """Slice a Nano Banana contact sheet grid image into individual keyframe JPEGs."""
+    """Slice a contact sheet grid image into individual keyframe JPEGs."""
     safe_cols = max(1, min(4, cols))
     safe_rows = max(1, min(4, rows))
     safe_trim = max(0.0, min(0.08, trim_margin_pct))

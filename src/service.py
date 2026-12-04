@@ -9,7 +9,7 @@ from typing import Any
 
 from src.blueprint_engine import apply_regenerated_hook, enforce_commercial_mechanisms
 from src.compliance import ComplianceReport, audit_blueprint, sanitize_blueprint
-from src.config import estimate_flow_credits, get_flow_model_spec, get_gemini_model_override
+from src.config import MAX_REFERENCE_INGREDIENTS, get_gemini_model_override
 from src.exporter import save_blueprint_artifacts
 from src.history_store import (
     append_product_fingerprint,
@@ -45,7 +45,6 @@ from src.qc_engine import evaluate_qc_scorecard
 from src.schemas import (
     AudioStrategy,
     BlueprintResponse,
-    FlowModelProfile,
     PlatformMode,
     PromoData,
     RegeneratedHookPayload,
@@ -60,6 +59,7 @@ from src.taxonomy_and_formats import (
     classify_product_taxonomy,
     compute_fingerprint_similarity,
     compute_video_fingerprint,
+    resolve_scene_structure,
     select_variation_recipe,
 )
 
@@ -75,19 +75,6 @@ def create_project_dir(cfg: dict[str, Any], product_name: str) -> Path:
     proj = base / f"{slugify(product_name)}_{ts}"
     proj.mkdir(parents=True, exist_ok=True)
     return proj
-
-
-def _resolve_scene_count(duration_preset: str, ugc_format: UGCFormat | None = None) -> int:
-    low = (duration_preset or "").lower()
-    if "7 scene" in low or "7-beat" in low or "40-45" in low:
-        return 7
-    if "5 scene" in low or "5-beat" in low or "24" in low or "30" in low:
-        return 5
-    if ugc_format == UGCFormat.BEDAH_DETAIL and "15" not in low:
-        return 7
-    if ugc_format == UGCFormat.REASON_TO_BELIEVE and "15" not in low:
-        return 5
-    return 3
 
 
 def _auto_sanitize_blocked_blueprint(
@@ -120,11 +107,11 @@ def _auto_sanitize_blocked_blueprint(
         is_faceless=profile.is_faceless,
         platform_mode=platform_mode,
         profile=profile,
-        flow_model=bp.flow_model,
         audio_strategy=bp.audio_strategy,
         video_goal=bp.video_goal,
         ugc_format=bp.ugc_format,
         promo_data=promo_data,
+        scene_structure=bp.scene_structure,
     )
     new_report = audit_blueprint(
         rebuilt_bp,
@@ -233,7 +220,7 @@ def _build_blueprint_fingerprint(bp: BlueprintResponse) -> dict[str, Any]:
         durations=[s.duration_sec for s in bp.scenes],
         setting_en=bp.flow_setup.locked_visual_bible_en,
         camera_list=[s.flow_prompt_en[:45] for s in bp.scenes],
-        outfit=bp.strategy_summary_id.split("Outfit:")[-1].strip() if "Outfit:" in bp.strategy_summary_id else "",
+        outfit=bp.strategy_summary_id.split("Outfit:")[-1].split("\n")[0].strip() if "Outfit:" in bp.strategy_summary_id else "",
         ending_shot_id=bp.scenes[-1].shot_id if bp.scenes else "",
         vo_text=bp.capcut_finishing.full_vo_script_id,
         shot_ids=[s.shot_id for s in bp.scenes if s.shot_id],
@@ -243,7 +230,7 @@ def _build_blueprint_fingerprint(bp: BlueprintResponse) -> dict[str, Any]:
 def generate_blueprint_service(
     product_images_bytes: list[bytes],
     profile: TalentSavedProfile,
-    duration_preset: str,
+    scene_structure: str,
     extra_note: str,
     engine_mode: str,
     cfg: dict[str, Any],
@@ -257,8 +244,7 @@ def generate_blueprint_service(
     variation_index: int = 0,
     existing_project_dir: Path | None = None,
     workflow_mode: WorkflowMode = WorkflowMode.STORYBOARD_FIRST,
-    flow_model: FlowModelProfile = FlowModelProfile.OMNI_1_2,
-    audio_strategy: AudioStrategy = AudioStrategy.VEO_LIPSYNC,
+    audio_strategy: AudioStrategy = AudioStrategy.FLOW_DIALOGUE,
     video_goal: VideoGoal = VideoGoal.FAST_SALES,
     ugc_format: UGCFormat | None = None,
     promo_data: PromoData | None = None,
@@ -296,7 +282,8 @@ def generate_blueprint_service(
         seed_key=f"{identity_name_seed}:{variation_index}",
         projects_dir=projects_base,
     )
-    scene_count = _resolve_scene_count(duration_preset, effective_format)
+    structure = resolve_scene_structure(scene_structure)
+    scene_count = len(structure.scenes)
 
     k_ctx = KnowledgeContext()
     fallback_reason = ""
@@ -317,11 +304,10 @@ def generate_blueprint_service(
 
         raw_bp = build_offline_demo_blueprint(
             profile=profile,
-            scene_count=scene_count,
+            scene_structure=structure.key,
             extra_note=product_name_hint or extra_note,
             variation_index=variation_index,
             platform_mode=platform_mode,
-            flow_model=flow_model,
             audio_strategy=audio_strategy,
             video_goal=video_goal,
             ugc_format=effective_format,
@@ -391,6 +377,7 @@ def generate_blueprint_service(
             preferred_format=effective_format,
             buyer_segment=profile.buyer_segment,
             past_fingerprints=past_fps,
+            scene_plan=structure.scenes,
         )
         chosen_fmt: UGCFormat = effective_format or recipe["ugc_format"]
 
@@ -398,13 +385,12 @@ def generate_blueprint_service(
         messages = build_blueprint_messages(
             product_image_urls=prod_urls,
             profile=profile,
-            scene_count=scene_count,
+            scene_structure=structure.key,
             extra_note=extra_note,
             previous_hooks=combined_hooks,
             platform_mode=platform_mode,
             knowledge_context_text=k_ctx.combined_text,
             workflow_mode=workflow_mode,
-            flow_model=flow_model,
             audio_strategy=audio_strategy,
             video_goal=video_goal,
             ugc_format=chosen_fmt,
@@ -447,11 +433,10 @@ def generate_blueprint_service(
         candidate_bp = (
             build_offline_demo_blueprint(
                 profile=profile,
-                scene_count=scene_count,
+                scene_structure=structure.key,
                 extra_note=product_name_hint or extra_note,
                 variation_index=variation_index + bump,
                 platform_mode=platform_mode,
-                flow_model=flow_model,
                 audio_strategy=audio_strategy,
                 video_goal=video_goal,
                 ugc_format=effective_format if bump == 0 else None,
@@ -468,13 +453,13 @@ def generate_blueprint_service(
             is_faceless=profile.is_faceless,
             platform_mode=platform_mode,
             profile=profile,
-            flow_model=flow_model,
             audio_strategy=audio_strategy,
             video_goal=video_goal,
             ugc_format=effective_format if bump == 0 else None,
             promo_data=effective_promo,
             variation_index=variation_index + bump,
             past_fingerprints=all_past_fps,
+            scene_structure=structure.key,
         )
         cand_fp = _build_blueprint_fingerprint(enforced_bp)
         max_sim = max(
@@ -532,8 +517,7 @@ def generate_blueprint_service(
     ref_paths_str: list[str] = []
     ing_warnings: list[str] = []
     if product_images_bytes:
-        model_spec = get_flow_model_spec(flow_model.value, cfg)
-        max_ing = max(1, int(model_spec.get("max_ingredients", 3) or 3))
+        max_ing = MAX_REFERENCE_INGREDIENTS
         saved_refs, _, ing_warnings = save_product_reference_images(
             product_images_bytes[:max_ing],
             output_dir=proj_dir / "input",
@@ -544,22 +528,15 @@ def generate_blueprint_service(
         k_ctx.warnings.extend(ing_warnings)
 
     quality_tier, _ = assess_model_quality_tier(used_model)
-    credit_est = estimate_flow_credits(
-        flow_model=flow_model.value,
-        durations_sec=[s.duration_sec for s in final_bp.scenes],
-        cfg=cfg,
-    )
-
     record = SavedBlueprintRecord(
         project_id=proj_dir.name,
         created_at=datetime.now().isoformat(timespec="seconds"),
         platform_mode=platform_mode,
         workflow_mode=workflow_mode,
-        flow_model=flow_model,
         audio_strategy=audio_strategy,
         video_goal=video_goal,
         ugc_format=final_bp.ugc_format,
-        duration_preset=duration_preset,
+        scene_structure=structure.key,
         persona=profile.persona.value,
         talent_preset_name=profile.talent_name,
         model_used=used_model,
@@ -571,8 +548,6 @@ def generate_blueprint_service(
         ingredient_warnings=ing_warnings,
         promo_data=effective_promo,
         similarity_score=max_sim,
-        estimated_credits_720p=credit_est["credits_720p"],
-        estimated_credits_360p=credit_est["credits_360p_draft"],
         previous_hooks=persisted_hooks,
         blueprint=final_bp,
     )

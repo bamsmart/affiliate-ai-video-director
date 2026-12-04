@@ -52,7 +52,7 @@ def test_redact_secrets_masks_openrouter_and_gemini_keys():
 
 
 def test_openrouter_fallback_downgrades_response_format_on_400():
-    demo_json = build_offline_demo_blueprint(TalentSavedProfile(), scene_count=3).model_dump_json()
+    demo_json = build_offline_demo_blueprint(TalentSavedProfile(), scene_structure="6_scene").model_dump_json()
     calls = []
 
     class FakeCompletions:
@@ -82,7 +82,7 @@ def test_openrouter_fallback_downgrades_response_format_on_400():
 
 
 def test_hybrid_router_uses_gemini_first_without_calling_openrouter():
-    demo_json = build_offline_demo_blueprint(TalentSavedProfile(), scene_count=3).model_dump_json()
+    demo_json = build_offline_demo_blueprint(TalentSavedProfile(), scene_structure="6_scene").model_dump_json()
     or_called = False
 
     class FakeGemCompletions:
@@ -121,7 +121,7 @@ def test_hybrid_router_uses_gemini_first_without_calling_openrouter():
 
 
 def test_hybrid_router_falls_back_to_openrouter_on_gemini_429_and_records_reason():
-    demo_json = build_offline_demo_blueprint(TalentSavedProfile(), scene_count=3).model_dump_json()
+    demo_json = build_offline_demo_blueprint(TalentSavedProfile(), scene_structure="6_scene").model_dump_json()
 
     class FailingGemCompletions:
         def create(self, **kwargs):
@@ -159,7 +159,7 @@ def test_hybrid_router_falls_back_to_openrouter_on_gemini_429_and_records_reason
 
 def test_openrouter_client_fails_fast_on_429_without_retrying_same_model():
     """OpenRouterClient moves straight to fallback model on 429 rate-limit without sleeping/retrying."""
-    demo_json = build_offline_demo_blueprint(TalentSavedProfile(), scene_count=3).model_dump_json()
+    demo_json = build_offline_demo_blueprint(TalentSavedProfile(), scene_structure="6_scene").model_dump_json()
     called_models: list[str] = []
 
     class FakeCompletions:

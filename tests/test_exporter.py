@@ -12,11 +12,11 @@ from src.schemas import SavedBlueprintRecord, TalentSavedProfile
 
 def test_save_blueprint_artifacts_creates_md_json_srt_and_loads_in_history(tmp_path: Path):
     proj_dir = tmp_path / "projects" / "serum_01"
-    bp = enforce_commercial_mechanisms(build_offline_demo_blueprint(TalentSavedProfile(), scene_count=3))
+    bp = enforce_commercial_mechanisms(build_offline_demo_blueprint(TalentSavedProfile(), scene_structure="6_scene"))
     record = SavedBlueprintRecord(
         project_id="serum_01",
         created_at="2026-11-27T16:30:00",
-        duration_preset="15 detik (3 scene)",
+        scene_structure="6_scene",
         persona="Review Jujur Santai",
         model_used="offline-demo",
         blueprint=bp,

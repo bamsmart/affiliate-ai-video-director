@@ -1,11 +1,11 @@
-"""Pydantic v2 schemas for Google Flow (Omni Flash 1.2 & Veo 3.1), Claim Ledger, 12 UGC Formats, & QC Scorecard."""
+"""Pydantic v2 schemas for model-agnostic Google Flow per-scene blueprints, Claim Ledger, 12 UGC Formats, & QC Scorecard."""
 
 from __future__ import annotations
 
 from enum import Enum
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import AliasChoices, BaseModel, Field, model_validator
 
 
 class PersonaStyle(str, Enum):
@@ -31,19 +31,24 @@ _LEGACY_PRESENCE_MAP: dict[str, str] = {
 }
 
 
-class FlowModelProfile(str, Enum):
-    OMNI_1_2 = "omni_1_2"
-    VEO_3_1_FAST = "veo_3_1_fast"
-    VEO_3_1_QUALITY = "veo_3_1_quality"
-    VEO_3_1_LITE = "veo_3_1_lite"
+# Google Flow hard limit per generated clip. Each blueprint scene is generated separately and never exceeds this.
+MAX_FLOW_SCENE_SEC = 15
+MIN_FLOW_SCENE_SEC = 3
 
 
 class AudioStrategy(str, Enum):
     REAL_VOICE = "real_voice"
     FLOW_CHARACTER_VOICE = "flow_character_voice"
     FLOW_VOICE_REF = "flow_voice_ref"
-    VEO_LIPSYNC = "veo_lipsync"
+    FLOW_DIALOGUE = "flow_dialogue"
     TTS_CAPCUT = "tts_capcut"
+
+    @classmethod
+    def _missing_(cls, value: object) -> "AudioStrategy | None":
+        # Legacy saved records used a model-specific name for in-clip dialogue.
+        if str(value) == "veo_lipsync":
+            return cls.FLOW_DIALOGUE
+        return None
 
 
 class VideoGoal(str, Enum):
@@ -376,12 +381,13 @@ class FlowSetup(BaseModel):
         min_length=1,
         description="Checklist internal Product Authority untuk memastikan kesesuaian bentuk, warna, dan ukuran.",
     )
-    nano_banana_clean_packshot_prompt_en: str = Field(
+    clean_packshot_image_prompt_en: str = Field(
+        validation_alias=AliasChoices("clean_packshot_image_prompt_en", "nano_banana_clean_packshot_prompt_en"),
         default=(
             "Clean uncropped studio packshot of @ProductAuthority centered on a plain neutral light gray surface, "
             "whole product including bottom base visible, soft even daylight. Clean unbranded background, plain surfaces, blank screens."
         ),
-        description="Prompt Nano Banana opsional untuk membersihkan latar foto produk yang ramai sebelum dipakai sebagai @ProductAuthority.",
+        description="Prompt mode Gambar Google Flow (opsional) untuk membersihkan latar foto produk yang ramai sebelum dipakai sebagai @ProductAuthority.",
     )
     start_to_end_prompt_en: str = Field(
         default=(
@@ -389,11 +395,11 @@ class FlowSetup(BaseModel):
             "Smooth ambient shift in warm daylight. Clean unbranded background, plain surfaces, blank screens."
         ),
         min_length=1,
-        description="Prompt Frames First+Last (Veo 3.1) untuk perubahan kondisi produk secara presisi.",
+        description="Prompt Frames First + Last di Google Flow untuk perubahan kondisi produk secara presisi.",
     )
     storyboard_grid_layout: str = Field(
         default="2x2",
-        description="Tata letak Contact Sheet Grid untuk Nano Banana / Google Flow Image Mode ('2x2', '3x2', atau '3x3').",
+        description="Tata letak Contact Sheet Grid untuk mode Gambar Google Flow ('2x2', '3x2', atau '3x3').",
     )
     storyboard_grid_prompt_en: str = Field(
         default=(
@@ -402,7 +408,7 @@ class FlowSetup(BaseModel):
             "Clean unbranded background, plain surfaces, blank screens."
         ),
         min_length=1,
-        description="Prompt Contact Sheet Grid Bahasa Inggris untuk Nano Banana / Google Flow Image Mode.",
+        description="Prompt Contact Sheet Grid Bahasa Inggris untuk mode Gambar Google Flow.",
     )
     locked_visual_bible_en: str = Field(
         ...,
@@ -414,10 +420,8 @@ class FlowSetup(BaseModel):
 def _normalize_legacy_flow_action(raw: Any) -> str:
     txt = str(raw or "New Scene").strip()
     low = txt.lower()
-    if low in ("jump to", "jumpto", "jump", "extend / jump to"):
+    if low in ("jump to", "jumpto", "jump", "extend / jump to", "extend"):
         return "Save frame -> Start frame"
-    if low == "extend":
-        return "Extend"
     return txt or "New Scene"
 
 
@@ -426,19 +430,21 @@ class FlowScene(BaseModel):
     role: str = Field(
         ...,
         min_length=1,
-        description="Peran adegan: 'Hook', 'Kriteria Memilih', 'Bedah Spek', 'Demo', 'Objection Killer', 'Situasi Rutinitas', atau 'CTA'.",
+        description="Label unsur scene, mis. 'Hook', 'Pain Point', 'Detail Produk', 'Solusi', 'Before-After', 'CTA', atau gabungan 'Hook + Pain Point'.",
     )
-    flow_model: FlowModelProfile = Field(
-        default=FlowModelProfile.OMNI_1_2,
-        description="Model Google Flow untuk klip ini ('omni_1_2', 'veo_3_1_fast', 'veo_3_1_quality', atau 'veo_3_1_lite').",
+    elements: list[str] = Field(
+        default_factory=list,
+        description=(
+            "Unsur cerita yang dicakup scene ini (urut): 'hook', 'pain', 'detail', 'solusi', 'before_after', 'cta'. "
+            "Satu scene boleh menggabungkan 2 unsur berurutan, tetapi seluruh video wajib mencakup keenam unsur."
+        ),
     )
     flow_action: str = Field(
         default="New Scene",
         description=(
-            "Langkah rantai klip di Google Flow Scenebuilder: 'New Scene' (Scene 1), "
-            "'Save frame -> Start frame' (pindah sudut/lanjut kualitas penuh), "
-            "'First + Last Frame' (transisi perubahan kondisi di Veo 3.1), "
-            "'Extend' (lanjut cepat di Veo 3.1 Lite), atau 'Real Phone Clip' (rekam HP asli)."
+            "Cara membuat scene ini di Google Flow: 'New Scene' (generate terpisah dengan ingredient yang sama), "
+            "'Save frame -> Start frame' (mulai dari frame terakhir scene sebelumnya), "
+            "'First + Last Frame' (kunci kondisi awal & akhir), atau 'Real Phone Clip' (rekam HP asli)."
         ),
     )
     shot_id: str = Field(default="", description="ID shot dari shot_library.yaml untuk pelacakan variasi.")
@@ -447,10 +453,10 @@ class FlowScene(BaseModel):
         description="Tingkat risiko deformasi aksi fisik: low (aman AI), medium (First+Last Frame), high (rekam HP asli).",
     )
     duration_sec: int = Field(
-        default=8,
-        ge=3,
-        le=15,
-        description="Durasi klip valid sesuai model Flow terpilih (Omni 1.2: 3-15 detik; Veo 3.1: 4, 6, atau 8 detik).",
+        default=6,
+        ge=MIN_FLOW_SCENE_SEC,
+        le=MAX_FLOW_SCENE_SEC,
+        description="Durasi scene 3-15 detik (batas 1 kali generate di Google Flow). Atur durasi yang sama saat generate.",
     )
     continuity_note: str = Field(
         ...,
@@ -459,7 +465,7 @@ class FlowScene(BaseModel):
     )
     keyframe_image_prompt_en: str = Field(
         default="",
-        description="Prompt gambar statis 9:16 untuk Nano Banana / Flow Image Mode (<= 40 kata).",
+        description="Prompt gambar statis 9:16 untuk mode Gambar Google Flow (<= 40 kata).",
     )
     flow_prompt_en: str = Field(
         ...,
@@ -493,22 +499,17 @@ class FlowScene(BaseModel):
             updated = dict(data)
             if "flow_action" in updated:
                 updated["flow_action"] = _normalize_legacy_flow_action(updated["flow_action"])
-            raw_dur = updated.get("duration_sec", 8)
+            updated.pop("flow_model", None)
+            raw_dur = updated.get("duration_sec", 6)
             try:
                 dur_int = int(raw_dur)
             except (TypeError, ValueError):
-                dur_int = 8
-            model_val = str(updated.get("flow_model", FlowModelProfile.OMNI_1_2.value))
-            if model_val.startswith("veo_3_1"):
-                if dur_int <= 4:
-                    dur_int = 4
-                elif dur_int <= 6:
-                    dur_int = 6
-                else:
-                    dur_int = 8
-            else:
-                dur_int = max(3, min(15, dur_int))
-            updated["duration_sec"] = dur_int
+                dur_int = 6
+            updated["duration_sec"] = max(MIN_FLOW_SCENE_SEC, min(MAX_FLOW_SCENE_SEC, dur_int))
+            raw_elements = updated.get("elements") or []
+            if isinstance(raw_elements, str):
+                raw_elements = [raw_elements]
+            updated["elements"] = [str(e).strip().lower() for e in raw_elements if str(e).strip()]
             return updated
         return data
 
@@ -561,8 +562,11 @@ class BlueprintResponse(BaseModel):
     )
     video_goal: VideoGoal = Field(default=VideoGoal.FAST_SALES)
     ugc_format: UGCFormat = Field(default=UGCFormat.PROBLEM_SOLUTION)
-    flow_model: FlowModelProfile = Field(default=FlowModelProfile.OMNI_1_2)
-    audio_strategy: AudioStrategy = Field(default=AudioStrategy.VEO_LIPSYNC)
+    scene_structure: str = Field(
+        default="6_scene",
+        description="Struktur scene: '6_scene' (1 unsur per scene), '4_scene', atau '3_scene' (unsur digabung).",
+    )
+    audio_strategy: AudioStrategy = Field(default=AudioStrategy.FLOW_DIALOGUE)
     product_analysis: ProductAnalysis
     product_knowledge: ProductKnowledgeBrief = Field(default_factory=ProductKnowledgeBrief)
     claim_ledger: list[ClaimItem] = Field(default_factory=list)
@@ -599,11 +603,10 @@ class SavedBlueprintRecord(BaseModel):
     created_at: str = Field(..., min_length=1)
     platform_mode: PlatformMode = Field(default=PlatformMode.SHOPEE)
     workflow_mode: WorkflowMode = Field(default=WorkflowMode.STORYBOARD_FIRST)
-    flow_model: FlowModelProfile = Field(default=FlowModelProfile.OMNI_1_2)
-    audio_strategy: AudioStrategy = Field(default=AudioStrategy.VEO_LIPSYNC)
+    audio_strategy: AudioStrategy = Field(default=AudioStrategy.FLOW_DIALOGUE)
     video_goal: VideoGoal = Field(default=VideoGoal.FAST_SALES)
     ugc_format: UGCFormat = Field(default=UGCFormat.PROBLEM_SOLUTION)
-    duration_preset: str = Field(default="15 detik (Omni 1.2 / 2 klip Veo)")
+    scene_structure: str = Field(default="6_scene")
     persona: str = Field(default=PersonaStyle.SANTAI.value)
     talent_preset_name: str = Field(default="Avatar Google Flow Saya (Pria Indonesia)")
     model_used: str = Field(default="gemini:gemini-3.8-flash")
@@ -615,7 +618,5 @@ class SavedBlueprintRecord(BaseModel):
     ingredient_warnings: list[str] = Field(default_factory=list)
     promo_data: PromoData = Field(default_factory=PromoData)
     similarity_score: float = Field(default=0.0)
-    estimated_credits_720p: int = Field(default=0)
-    estimated_credits_360p: int = Field(default=0)
     previous_hooks: list[str] = Field(default_factory=list)
     blueprint: BlueprintResponse

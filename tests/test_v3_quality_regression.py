@@ -12,14 +12,13 @@ import pytest
 from streamlit.testing.v1 import AppTest
 
 from src.blueprint_engine import (
-    compose_full_15s_flow_prompt,
-    compose_ultimate_beat_prompts,
+    compose_scene_prompts,
     count_words,
     enforce_commercial_mechanisms,
     estimate_spoken_duration_sec,
 )
 from src.compliance import audit_blueprint, audit_text, sanitize_blueprint, validate_identity_gates
-from src.config import estimate_flow_credits, load_config
+from src.config import load_config
 from src.history_store import load_product_hooks_by_identity
 from src.image_prep import inspect_ingredient_cleanliness, save_product_reference_images
 from src.knowledge_enricher import gather_product_knowledge_context, reconcile_blueprint_claim_ledger
@@ -42,7 +41,6 @@ from src.schemas import (
     AudioStrategy,
     BlueprintResponse,
     ClaimItem,
-    FlowModelProfile,
     PromoData,
     TalentSavedProfile,
     UGCFormat,
@@ -61,13 +59,11 @@ APP_PATH = Path(__file__).resolve().parent.parent / "app.py"
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
 
-# ── T01 & T22: Flow Model Profiles & Zero "Jump to" Across UI + Docs ─────────
-def test_t01_t22_flow_model_profiles_and_zero_jump_to_in_ui_and_docs():
+# ── T01 & T22: Model-Agnostic Per-Scene Plan & Zero "Jump to" Across UI + Docs ──
+def test_t01_t22_model_agnostic_scenes_and_zero_jump_to_in_ui_and_docs():
     cfg = load_config()
-    flow_cfg = cfg["flow_models"]
-    assert flow_cfg["omni_1_2"]["valid_durations"] == list(range(3, 16))
-    assert flow_cfg["veo_3_1_fast"]["valid_durations"] == [4, 6, 8]
-    assert flow_cfg["veo_3_1_fast"]["ingredients_duration_sec"] == 8
+    # No video/image model matrix: the plan never depends on a model choice
+    assert "flow_models" not in cfg
 
     # Verify zero "Jump to" in app.py and active docs (excluding historical audit task specs)
     checked_files = [
@@ -81,21 +77,23 @@ def test_t01_t22_flow_model_profiles_and_zero_jump_to_in_ui_and_docs():
         assert fpath.is_file(), f"Missing {fpath}"
         content = fpath.read_text(encoding="utf-8")
         assert not re.search(r"\bjump\s+to\b", content, flags=re.IGNORECASE), f"Found obsolete 'Jump to' in {fpath}"
+        if fpath.name != "POLICY_SOURCES.md":
+            assert not re.search(r"\b(?:omni|veo|nano\s+banana)\b", content, flags=re.IGNORECASE), (
+                f"Model name found in {fpath}"
+            )
 
-    # Verify Veo 3.1 never asks for >8s even in compose_full_15s_flow_prompt
+    # Every scene is its own Google Flow generation of 3-15 s, never a model-specific length
     prof = TalentSavedProfile()
-    veo_bp = enforce_commercial_mechanisms(
-        build_offline_demo_blueprint(prof, scene_count=3, flow_model=FlowModelProfile.VEO_3_1_FAST),
+    bp = enforce_commercial_mechanisms(
+        build_offline_demo_blueprint(prof, scene_structure="6_scene"),
         profile=prof,
-        flow_model=FlowModelProfile.VEO_3_1_FAST,
     )
-    assert veo_bp.scenes[0].duration_sec == 8
-    for sc in veo_bp.scenes:
-        assert sc.duration_sec in (4, 6, 8)
+    for sc in bp.scenes:
+        assert 3 <= sc.duration_sec <= 15
         assert "jump to" not in sc.flow_action.lower()
-    veo_single = compose_full_15s_flow_prompt(veo_bp, profile=prof, target_duration_sec=15)
-    assert "8-second" in veo_single
-    assert "15-second" not in veo_single
+        assert sc.flow_action in ("New Scene", "Save frame -> Start frame", "First + Last Frame", "Real Phone Clip")
+        assert not re.search(r"\b(?:omni|veo|nano\s+banana)\b", sc.flow_voice_prompt_en + sc.continuity_note, re.IGNORECASE)
+    assert not re.search(r"\b(?:omni|veo|nano\s+banana)\b", bp.strategy_summary_id, re.IGNORECASE)
 
     # Verify only the single active skill affiliate-video-director-pro remains in .agents/skills
     skills_dir = REPO_ROOT / ".agents" / "skills"
@@ -105,7 +103,7 @@ def test_t01_t22_flow_model_profiles_and_zero_jump_to_in_ui_and_docs():
 
 # ── T02: Planner Model 404 Fallback Transparency & High-Quality Gate ─────────
 def test_t02_gemini_404_fallback_records_reason_and_low_quality_badge():
-    demo_json = build_offline_demo_blueprint(TalentSavedProfile(), scene_count=3).model_dump_json()
+    demo_json = build_offline_demo_blueprint(TalentSavedProfile(), scene_structure="6_scene").model_dump_json()
 
     class Deprecated404Gem:
         def create(self, **kwargs):
@@ -194,7 +192,7 @@ def test_t03_t04_twenty_plus_red_flag_sentences_detected_as_blocked(red_sentence
 def test_t03_round2_experiment_old_blueprint_blocked_and_fixed_safe():
     prof = TalentSavedProfile()
     clean_bp = enforce_commercial_mechanisms(
-        build_offline_demo_blueprint(prof, scene_count=5),
+        build_offline_demo_blueprint(prof, scene_structure="4_scene"),
         profile=prof,
     )
     assert audit_blueprint(clean_bp, profile=prof).status == "SAFE"
@@ -245,7 +243,7 @@ def test_t05_cross_session_hook_history_persists_with_empty_extra_note(tmp_path:
     rec1, _, _, _, _ = generate_blueprint_service(
         product_images_bytes=[img_bytes],
         profile=prof,
-        duration_preset="15 detik (3 scene)",
+        scene_structure="6_scene",
         extra_note="",
         engine_mode="offline_demo",
         cfg=cfg,
@@ -267,7 +265,7 @@ def test_t05_cross_session_hook_history_persists_with_empty_extra_note(tmp_path:
     rec2, _, _, _, _ = generate_blueprint_service(
         product_images_bytes=[img_bytes],
         profile=prof,
-        duration_preset="15 detik (3 scene)",
+        scene_structure="6_scene",
         extra_note="",
         engine_mode="offline_demo",
         cfg=cfg,
@@ -291,7 +289,7 @@ def test_t06_five_generations_same_product_average_similarity_under_0_60(tmp_pat
         rec, comp, _, _, _ = generate_blueprint_service(
             product_images_bytes=[],
             profile=prof,
-            duration_preset="15 detik (3 scene)",
+            scene_structure="6_scene",
             extra_note="TrailTop Kursi Lipat Outdoor",
             engine_mode="offline_demo",
             cfg=cfg,
@@ -370,12 +368,8 @@ def test_t07_t08_t09_t11_t15_t17_t18_t19_t20_end_to_end(tmp_path: Path):
     )
     assert "4.9" in bp_promo.scenes[-1].vo_script_id or "3.200" in bp_promo.scenes[-1].vo_script_id
 
-    # T18: Credit estimator
-    cr_15 = estimate_flow_credits("omni_1_2", [15])
-    cr_10 = estimate_flow_credits("omni_1_2", [10])
-    assert cr_15["credits_720p"] == 60
-    assert cr_10["credits_720p"] == 30
-    assert cr_15["exceeds_free_account_cap"] is True
+    # Legacy saved records that used the model-specific dialogue name still load
+    assert AudioStrategy("veo_lipsync") == AudioStrategy.FLOW_DIALOGUE
 
     # T17: Posting limit planner warns at 4/5 non-interactive TikTok videos in 7 days
     p_dir = tmp_path / "proj_post"
@@ -457,7 +451,7 @@ def test_t21_golden_set_10_products_pass_compliance_qc_tempo_and_blocking(
     prof = TalentSavedProfile()
     raw = build_offline_demo_blueprint(
         profile=prof,
-        scene_count=5 if fmt in (UGCFormat.REASON_TO_BELIEVE,) else 3,
+        scene_structure="4_scene" if fmt in (UGCFormat.REASON_TO_BELIEVE,) else "6_scene",
         extra_note=prod_name,
         video_goal=goal,
         ugc_format=fmt,
@@ -475,20 +469,25 @@ def test_t21_golden_set_10_products_pass_compliance_qc_tempo_and_blocking(
     assert qc.passed_gate is True and qc.total_score >= 70
     assert len({h.hook_type for h in bp.hook_variants}) == 3
 
-    full_15 = compose_full_15s_flow_prompt(bp, profile=prof)
-    beats = compose_ultimate_beat_prompts(bp, profile=prof)
+    beats = compose_scene_prompts(bp, profile=prof)
+    all_prompts = " ".join(b["prompt_en"] for b in beats).lower()
+    assert [e for b in beats for e in b["elements"]] == ["hook", "pain", "detail", "solusi", "before_after", "cta"]
 
     # Round 2 clothing & toy blocking checks
     if expected_tax == "pakaian":
-        assert "sturdy construction" not in full_15.lower()
-        assert "drape" in full_15.lower() or "stitching" in full_15.lower()
+        assert "sturdy construction" not in all_prompts
+        assert "drape" in all_prompts or "stitching" in all_prompts
     if expected_tax == "mainan":
-        assert "zero children in frame" in full_15.lower()
+        assert "zero children in frame" in all_prompts
+    if tax.is_sensitive:
+        ba_prompt = next(b["prompt_en"] for b in beats if "before_after" in b["elements"]).lower()
+        assert "tabletop only" in ba_prompt and "before" not in ba_prompt
     if tax.recommend_hybrid_real:
         assert len(bp.hybrid_real_clips) >= 2
 
     for b in beats:
         wc = count_words(b["vo_script_id"])
+        assert 3 <= b["duration_sec"] <= 15
         assert wc / float(b["duration_sec"]) <= WORDS_PER_SEC_TARGET + 0.25
         assert b["prompt_en"].endswith(POSITIVE_CLEAN_FRAME_SUFFIX)
         assert "before-and-after relief" not in b["prompt_en"].lower()

@@ -10,7 +10,7 @@ Selamat datang di **Affiliate AI Video Director** — studio produksi video affi
 
 1. **Foto Produk Utuh & Bersih (`@ProductAuthority`)** — alas/kaki produk terlihat utuh, bebas watermark atau banner promo seller.
 2. **Persetujuan Wajah Avatar (`>=18` Tahun)** — bila memakai wajah Avatar, wajib wajah sendiri atau berizin tertulis dan bukan persona dokter/tenaga kesehatan (BPOM 18/2024). Untuk kategori sensitif, gunakan mode **Hybrid Real** (rekam 2–3 klip HP asli + AI cutaway).
-3. **Akun Google Flow** (`https://labs.google/fx/tools/flow`) — mendukung **Gemini Omni Flash 1.2** (3–15 detik) dan **Veo 3.1** (4/6/8 detik).
+3. **Akun Google Flow** (`https://labs.google/fx/tools/flow`) — satu kali generate maksimal 15 detik, jadi video dibuat per scene lalu disusun di CapCut. Aplikasi tidak memilih model AI; pakai model video apa pun yang tersedia di Flow.
 4. **API Key AI** (`gemini-3.8-flash` utama + OpenRouter cadangan).
 
 ---
@@ -37,15 +37,15 @@ APP_PIN = "123456"
 1. Unggah 1 foto produk bersih (atau beberapa sudut yang otomatis diekspor sebagai **file referensi terpisah** agar AI tidak menggandakan produk di dalam satu frame).
 2. Isi **Nama Produk** dan tempel **Deskripsi/Spesifikasi Toko** untuk mengisi **Claim Ledger (`VERIFIED`)**.
 3. Buka **Opsi Direktur** bila ingin mengatur:
-   - **Model Google Flow:** `Gemini Omni Flash 1.2` (klip bicara 10–15 detik) atau `Veo 3.1 Fast/Quality` (Ingredients 8 detik + `First + Last Frame` 4/6/8 detik).
+   - **Struktur Scene:** `6 scene` (default, 1 unsur per scene: Hook · Pain Point · Detail Produk · Solusi · Before-After · CTA), `4 scene`, atau `3 scene` (unsur digabung). Semua struktur tetap memuat keenam unsur dan tiap scene maks 15 detik.
    - **Tujuan & 12 Format UGC:** *Problem→Solution, 3 Alasan Beli, Bedah Detail, Kenapa Harus Pakai, Tutorial, Mitos vs Fakta, Balas Komentar, POV, First Impression, ASMR Detail, Day-in-My-Life, Ide Kado*.
    - **Strategi 1 Sumber Suara:** Dialog langsung di Flow (`says:`), `Flow Character Voice`, `@Voice Reference`, **Suara Asli HP** (direkomendasikan), atau `TTS CapCut`.
    - **Data Promo Nyata:** Harga promo, voucher, batas promo, rating, terjual, atau kebijakan retur toko.
 
 ### Tahap 2: Cek Claim Ledger, Skor QC & Eksekusi di Google Flow
-1. Periksa **Skor QC (`0–100`)**, **Estimasi Kredit Flow (`720p` vs draft `360p`)**, tabel **Claim Ledger**, serta **3 Varian Hook A/B/C**. *(Bila status kepatuhan `BLOCKED`, kotak prompt otomatis dikunci sampai diperbaiki.)*
+1. Periksa **Skor QC (`0–100`)**, centang 6 unsur cerita, tabel **Claim Ledger**, serta **3 Varian Hook A/B/C**. *(Bila status kepatuhan `BLOCKED`, kotak prompt otomatis dikunci sampai diperbaiki.)*
 2. Unduh `ProductAuthority.jpg` (serta ZIP sudut tambahan bila mengunggah multi-sudut).
-3. Di **Google Flow**, pilih model sesuai rencana (`Omni Flash 1.2` untuk 10–15 detik sekali jalan, atau `Veo 3.1` 8 detik lalu sambung dengan **`Save frame -> Start frame`** di **Scenebuilder**). Buat draft di **360p** lebih dulu untuk menghemat kredit, lalu *upscale* klip pemenang ke **720p**.
+3. Di **Google Flow**, buat **satu scene per prompt** sesuai langkah di kartu scene (rasio 9:16, durasi tertera, ingredient yang sama di semua scene). Buat draft dulu, pilih hasil dengan bentuk produk paling akurat, lalu susun Scene 1 sampai terakhir di CapCut. Tombol **Download semua prompt scene (.txt)** menyimpan semua prompt sekaligus.
 
 ### Tahap 3: Finishing CapCut, Perencana Posting & Loop Performa
 1. Gunakan hanya **1 sumber suara**, letakkan teks hook di *safe-zone* atas-tengah, turunkan BGM ke `-22dB`, dan tempel **Pinned Comment** spek terverifikasi.

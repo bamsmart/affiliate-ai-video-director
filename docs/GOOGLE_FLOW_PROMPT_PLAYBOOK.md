@@ -1,18 +1,39 @@
-# Affiliate AI Video Director — Google Flow Playbook (Omni Flash 1.2 & Veo 3.1)
+# Affiliate AI Video Director — Google Flow Playbook (Prompt per Scene)
 
 Rujukan produksi resmi berdasarkan skill tunggal [affiliate-video-director-pro](../.agents/skills/affiliate-video-director-pro/SKILL.md) dan daftar sumber kebijakan [POLICY_SOURCES.md](POLICY_SOURCES.md).
 
 ---
 
-## 1. Pilihan Model Google Flow & Matematika Durasi
+## 1. Struktur Scene & Batas 15 Detik
 
-| Kebutuhan Produksi | Model di Google Flow | Durasi Valid & Catatan |
+Google Flow membatasi **satu kali generate maksimal 15 detik**, jadi video affiliate dibuat **per scene**: setiap scene punya prompt sendiri, di-generate terpisah dengan ingredient yang sama (`@ProductAuthority`, dan `@me` bila Avatar), lalu disusun berurutan di CapCut. Aplikasi tidak memilih model AI apa pun — prompt berlaku untuk model video apa saja yang tersedia di Flow saat itu.
+
+**6 unsur wajib di setiap video:**
+
+| Unsur | Isi | Visual aman |
 | :--- | :--- | :--- |
-| **Avatar bicara 10–15 detik bersama produk (Default)** | **Gemini Omni Flash 1.2** (`omni_1_2`) | **3–15 detik** (langkah 1 detik), mendukung multi-referensi bersih, *Characters* dengan suara konsisten, serta edit percakapan. *(Tips hemat kredit: 10 detik ≈ 30 kredit, 15 detik ≈ 60 kredit di 720p; mulai dari draft 360p lalu upscale pemenang.)* |
-| **Transisi perubahan kondisi presisi (buka tutup, resleting, posisi sandaran)** | **Veo 3.1 Fast / Quality** (`veo_3_1_fast` / `veo_3_1_quality`) | **Frames First + Last**: **4 / 6 / 8 detik**. Mengunci kondisi awal dan akhir tanpa deformasi. |
-| **Rantai multi-klip kualitas penuh di Veo 3.1** | **Veo 3.1** | Klip A (*Ingredients*, **8 detik**) → pause di frame terakhir → klik **`Save frame`** → Klip B (*Frames to Video*, *Start frame* = frame tersimpan, **4 / 6 / 8 detik**) → susun di **Scenebuilder**. |
-| **Kelanjutan cepat 1 klik** | **Veo Extend** (`veo_3_1_lite`) | Hanya dari klip sumber 8 detik (+~7 detik), berjalan di *Veo 3.1 Lite* (cocok untuk B-roll cepat). |
-| **Membersihkan packshot / Keyframe Storyboard** | **Nano Banana** (Flow Image) | Murah & cepat untuk membersihkan latar produk atau membuat *Contact Sheet Grid* sebelum animasi. |
+| **Hook** | Kalimat pembuka <=8 kata, tanpa "Halo guys" | Produk terlihat di detik 0–1 |
+| **Pain Point** | Keluhan harian yang relatable, ringan | Situasi berantakan/terburu-buru, tanpa cerita sedih karangan & tanpa merek lain |
+| **Detail Produk** | 1–2 fitur terverifikasi dari Claim Ledger | Makro/close-up detail asli produk |
+| **Solusi** | Fitur -> manfaat harian -> bukti | Satu aksi pemakaian berisiko rendah |
+| **Before-After** | Kontras **situasi/rutinitas** (ribet -> praktis, berantakan -> rapi) | Tanpa hasil di wajah/kulit/tubuh; kategori sensitif = tangan + meja saja |
+| **CTA** | Ajakan ke keranjang; urgensi hanya dari data promo nyata | Hero shot produk + gestur penutup |
+
+**Pilihan struktur (semuanya memuat 6 unsur):**
+
+| Struktur | Susunan scene | Kapan dipakai |
+| :--- | :--- | :--- |
+| **6 scene (default)** | Hook · Pain · Detail · Solusi · Before-After · CTA | Paling mudah dikontrol, 1 unsur per prompt |
+| **4 scene** | Hook+Pain · Detail · Solusi+Before-After · CTA | Lebih ringkas, tetap ada scene detail khusus |
+| **3 scene** | Hook+Pain · Detail+Solusi · Before-After+CTA | Paling sedikit generate; tiap scene memakai pembagian detik (`0-5s`, `5-12s`) di dalam prompt |
+
+**Cara membuat tiap scene di Google Flow:**
+- `New Scene` (default): generate terpisah dengan ingredient yang sama.
+- `Save frame -> Start frame`: mulai dari frame terakhir scene sebelumnya (sambungan paling mulus).
+- `First + Last Frame`: kunci kondisi awal & akhir (buka-tutup, posisi produk, before-after).
+- `Real Phone Clip`: rekam HP asli untuk bukti otentik (mode Hybrid Real).
+
+Durasi tiap scene 3–15 detik, dihitung otomatis dari panjang VO (maks **2,3 kata/detik**). Bila durasi persis tidak tersedia di Flow, pakai durasi terdekat lalu rapikan di CapCut.
 
 ---
 
@@ -20,7 +41,7 @@ Rujukan produksi resmi berdasarkan skill tunggal [affiliate-video-director-pro](
 
 1. **SAFE (Anti-Banned Indonesia):**
    - Tanpa pembandingan merendahkan produk/merek lain (diganti menjadi **Kriteria memilih sebelum membeli**).
-   - Tanpa `Before vs After` atau efek perubahan wajah/kulit/tubuh dengan AI pada kategori sensitif.
+   - Unsur Before-After hanya kontras situasi/rutinitas; tanpa efek perubahan wajah/kulit/tubuh dengan AI (kategori sensitif: tangan + meja saja).
    - Tanpa cerita krisis/kesedihan fiktif, tanpa persona tenaga kesehatan/dokter (BPOM 18/2024), dan tanpa anak `<18` tahun di visual AI (Shopee Video ID).
    - Bila terdeteksi status `BLOCKED`, penyalinan prompt dikunci sampai diperbaiki.
 2. **TRUE (Claim Ledger & Karantina Web):**

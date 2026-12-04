@@ -133,24 +133,73 @@ shots:
     framing: "medium shot"
     risk_level: "low"
     motion_cue: "lifts the fabric edge of @ProductAuthority gently to show natural drape and softness"
+    categories: ["pakaian"]
   - id: demo_drop_back_hand_04
     role: demo
     camera: "macro close-up in morning daylight"
     framing: "macro close-up"
     risk_level: "low"
     motion_cue: "places a single clean drop beside @ProductAuthority on the back of an adult hand"
+    categories: ["kecantikan", "perawatan_diri"]
   - id: demo_sit_stability_05
     role: demo
     camera: "eye-level medium shot"
     framing: "medium shot"
     risk_level: "low"
     motion_cue: "sits comfortably on @ProductAuthority and pats the side armrest calmly"
+    requires_keywords: ["kursi", "chair", "sofa", "bangku", "stool"]
   - id: demo_table_pour_06
     role: demo
     camera: "steady side-profile close-up"
     framing: "close-up"
     risk_level: "low"
     motion_cue: "places @ProductAuthority upright on a wooden counter showing clean seal integrity"
+
+  # PAIN POINT SHOTS (relatable everyday hassle — no fabricated sad story, no damaged product, no other brands)
+  - id: pain_cluttered_sigh_01
+    role: pain
+    camera: "handheld smartphone medium shot with subtle natural sway"
+    framing: "medium shot"
+    risk_level: "low"
+    motion_cue: "pauses beside a cluttered unbranded everyday setup with a light relatable sigh, then glances at camera"
+  - id: pain_rushed_time_02
+    role: pain
+    camera: "steady eye-level medium close-up"
+    framing: "medium close-up"
+    risk_level: "low"
+    motion_cue: "checks the time with a mildly rushed expression in the middle of a busy morning routine"
+  - id: pain_head_shake_03
+    role: pain
+    camera: "gentle push-in smartphone shot"
+    framing: "medium close-up"
+    risk_level: "low"
+    motion_cue: "looks at an untidy plain tabletop and gives a small honest head shake"
+  - id: pain_count_steps_04
+    role: pain
+    camera: "locked-off static medium close-up"
+    framing: "medium close-up"
+    risk_level: "low"
+    motion_cue: "counts several tedious steps on the fingers with a tired but friendly smile"
+
+  # BEFORE-AFTER SHOTS (situation contrast only — never a body, skin, or health result)
+  - id: ba_clutter_to_tidy_01
+    role: before_after
+    camera: "locked-off static smartphone shot of the same spot"
+    framing: "medium shot"
+    risk_level: "medium"
+    motion_cue: "the same spot shifts from a cluttered unbranded setup in the first half to a neat practical arrangement centered on @ProductAuthority in the second half"
+  - id: ba_rushed_to_calm_02
+    role: before_after
+    camera: "handheld smartphone medium shot with a clean mid-clip cut"
+    framing: "medium shot"
+    risk_level: "low"
+    motion_cue: "first half shows hands juggling several loose plain items in a hurry, second half shows one calm single-step moment with @ProductAuthority"
+  - id: ba_crowded_to_simple_03
+    role: before_after
+    camera: "overhead top-down smartphone shot with a clean mid-clip cut"
+    framing: "close-up"
+    risk_level: "low"
+    motion_cue: "first half shows a crowded plain tabletop routine, second half shows a simplified tidy routine with only @ProductAuthority in frame"
 
   # OBJECTION / ROUTINE LIFESTYLE SHOTS
   - id: lifestyle_morning_routine_01

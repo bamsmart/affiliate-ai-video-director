@@ -1,4 +1,4 @@
-"""Configuration loader, Google Flow model capability specs, & credit estimator."""
+"""Configuration loader & secret helpers."""
 
 from __future__ import annotations
 
@@ -13,74 +13,8 @@ from dotenv import load_dotenv
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_CONFIG_PATH = REPO_ROOT / "config.yaml"
 
-DEFAULT_FLOW_MODELS: dict[str, dict[str, Any]] = {
-    "omni_1_2": {
-        "label": "Gemini Omni Flash 1.2 (Default Talking 3–15 dtk)",
-        "valid_durations": list(range(3, 16)),
-        "ingredients_duration_sec": None,
-        "max_ingredients": 7,
-        "supports_ingredients": True,
-        "supports_characters_voice": True,
-        "supports_voice_ref": True,
-        "supports_first_last_frame": False,
-        "supports_extend": False,
-        "supports_conversational_edit": True,
-        "free_account_max_sec": 10,
-        "credits": {
-            "p720_first_10s_per_sec": 3,
-            "p720_after_10s_per_sec": 6,
-            "p360_draft_per_sec": 1,
-        },
-    },
-    "veo_3_1_fast": {
-        "label": "Veo 3.1 Fast (Ingredients 8 dtk / First+Last 4/6/8 dtk)",
-        "valid_durations": [4, 6, 8],
-        "ingredients_duration_sec": 8,
-        "max_ingredients": 3,
-        "supports_ingredients": True,
-        "supports_characters_voice": False,
-        "supports_voice_ref": True,
-        "supports_first_last_frame": True,
-        "supports_extend": True,
-        "extend_source_sec": 8,
-        "extend_added_sec": 7,
-        "extend_runs_on": "veo_3_1_lite",
-        "supports_conversational_edit": False,
-        "free_account_max_sec": 8,
-        "credits": {"p720_per_clip": 20, "p360_draft_per_clip": 10},
-    },
-    "veo_3_1_quality": {
-        "label": "Veo 3.1 Quality (Hero / Transisi Presisi 4/6/8 dtk)",
-        "valid_durations": [4, 6, 8],
-        "ingredients_duration_sec": 8,
-        "max_ingredients": 3,
-        "supports_ingredients": True,
-        "supports_characters_voice": False,
-        "supports_voice_ref": True,
-        "supports_first_last_frame": True,
-        "supports_extend": True,
-        "extend_source_sec": 8,
-        "extend_added_sec": 7,
-        "extend_runs_on": "veo_3_1_lite",
-        "supports_conversational_edit": False,
-        "free_account_max_sec": 8,
-        "credits": {"p720_per_clip": 100, "p360_draft_per_clip": 40},
-    },
-    "veo_3_1_lite": {
-        "label": "Veo 3.1 Lite (Extend / Draft B-Roll Cepat 4/6/8 dtk)",
-        "valid_durations": [4, 6, 8],
-        "ingredients_duration_sec": None,
-        "max_ingredients": 0,
-        "supports_ingredients": False,
-        "supports_characters_voice": False,
-        "supports_voice_ref": False,
-        "supports_first_last_frame": False,
-        "supports_extend": True,
-        "supports_conversational_edit": False,
-        "free_account_max_sec": 8,
-        "credits": {"p720_per_clip": 10, "p360_draft_per_clip": 5},
-    },
-}
+# Max reference images uploaded as ingredients per Flow generation (product + angles).
+MAX_REFERENCE_INGREDIENTS = 3
 
 
 def load_config(path: str | Path | None = None) -> dict[str, Any]:
@@ -90,78 +24,6 @@ def load_config(path: str | Path | None = None) -> dict[str, Any]:
     with cfg_path.open("r", encoding="utf-8") as fh:
         data = yaml.safe_load(fh) or {}
     return data
-
-
-def get_flow_models_config(cfg: dict[str, Any] | None = None) -> dict[str, dict[str, Any]]:
-    """Return merged Google Flow model profiles from config.yaml with safe defaults."""
-    raw = (cfg or {}).get("flow_models")
-    if not isinstance(raw, dict):
-        return dict(DEFAULT_FLOW_MODELS)
-    merged: dict[str, dict[str, Any]] = {}
-    for key, default_spec in DEFAULT_FLOW_MODELS.items():
-        override = raw.get(key)
-        if isinstance(override, dict):
-            merged[key] = {**default_spec, **override}
-        else:
-            merged[key] = dict(default_spec)
-    for extra_k, extra_v in raw.items():
-        if extra_k not in merged and isinstance(extra_v, dict):
-            merged[extra_k] = dict(extra_v)
-    return merged
-
-
-def get_flow_model_spec(model_id: str, cfg: dict[str, Any] | None = None) -> dict[str, Any]:
-    """Return capability spec for a specific Flow model ID."""
-    models = get_flow_models_config(cfg)
-    return models.get(model_id, models["omni_1_2"])
-
-
-def estimate_flow_credits(
-    flow_model: str,
-    durations_sec: list[int],
-    cfg: dict[str, Any] | None = None,
-) -> dict[str, Any]:
-    """Estimate Google Flow credit consumption (720p vs 360p draft) and free-tier warnings (T18)."""
-    spec = get_flow_model_spec(flow_model, cfg)
-    credits_cfg = spec.get("credits", {})
-    clean_durs = [max(1, int(d)) for d in durations_sec if d and int(d) > 0] or [10]
-    total_sec = sum(clean_durs)
-
-    p720 = 0
-    p360 = 0
-    if "p720_first_10s_per_sec" in credits_cfg:
-        r_first = int(credits_cfg.get("p720_first_10s_per_sec", 3))
-        r_after = int(credits_cfg.get("p720_after_10s_per_sec", 6))
-        r_360 = int(credits_cfg.get("p360_draft_per_sec", 1))
-        for d in clean_durs:
-            first_part = min(10, d)
-            extra_part = max(0, d - 10)
-            p720 += first_part * r_first + extra_part * r_after
-            p360 += d * r_360
-    else:
-        per_720 = int(credits_cfg.get("p720_per_clip", 20))
-        per_360 = int(credits_cfg.get("p360_draft_per_clip", 10))
-        p720 = len(clean_durs) * per_720
-        p360 = len(clean_durs) * per_360
-
-    free_cap = int(spec.get("free_account_max_sec", 10) or 10)
-    exceeds_free_cap = any(d > free_cap for d in clean_durs)
-    tips: list[str] = [
-        f"Render draft di 360p (~{p360} kredit) untuk cek bentuk produk & gerak bibir, lalu upscale hanya klip pemenang ke 720p (~{p720} kredit)."
-    ]
-    if flow_model == "omni_1_2" and exceeds_free_cap:
-        tips.append(
-            "Klip >10 detik di Omni 1.2 memakai tarif 2x setelah detik ke-10 (15 dtk ≈ 60 kredit) dan akun gratis dibatasi maks 10 detik — pilih durasi 10 detik bila ingin hemat 50% kredit."
-        )
-    return {
-        "flow_model": flow_model,
-        "clip_count": len(clean_durs),
-        "total_duration_sec": total_sec,
-        "credits_720p": p720,
-        "credits_360p_draft": p360,
-        "exceeds_free_account_cap": exceeds_free_cap,
-        "tips": tips,
-    }
 
 
 def _clean_secret_value(raw: Any) -> str:

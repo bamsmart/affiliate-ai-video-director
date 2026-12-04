@@ -4,13 +4,13 @@
 
 ![Python 3.11+](https://img.shields.io/badge/python-3.11%2B%20(3.12%20disarankan)-3776AB?logo=python&logoColor=white)
 ![Streamlit](https://img.shields.io/badge/Streamlit-Studio%20UI-FF4B4B?logo=streamlit&logoColor=white)
-![Google Flow](https://img.shields.io/badge/Google%20Flow-Omni%201.2%20%2B%20Veo%203.1-4285F4?logo=google&logoColor=white)
+![Google Flow](https://img.shields.io/badge/Google%20Flow-Prompt%20per%20Scene%20(%E2%89%A415s)-4285F4?logo=google&logoColor=white)
 ![Compliance](https://img.shields.io/badge/Policy%20Gate-TikTok%20Shop%20ID%20%26%20Shopee%20ID-00A86B)
 ![Tests](https://img.shields.io/badge/pytest-passing-brightgreen)
 
 **Studio Perencana & Prompt Video Affiliate Aman Kebijakan** untuk **Shopee Video & TikTok Shop Indonesia** (`App → Google Flow → CapCut`), ditenagai sistem direktur tunggal [`affiliate-video-director-pro`](.agents/skills/affiliate-video-director-pro/SKILL.md).
 
-Tanpa membebani server lokal untuk render video, aplikasi ini bertindak sebagai **AI Video Director, Scriptwriter, dan Gerbang Kepatuhan** — mengubah foto produk & spesifikasi toko menjadi naskah Bahasa Indonesia terverifikasi, **3 varian Hook A/B/C**, **QC Scorecard `0–100`**, serta prompt siap tempel untuk **Google Flow** (**Gemini Omni Flash 1.2** & **Veo 3.1**) dan **CapCut**. **Berjalan di kuota gratis (*free tier*) secara default** (kuota gratis Gemini API / fallback OpenRouter `:free`, ditambah **Mode Demo Offline** tanpa API key).
+Tanpa membebani server lokal untuk render video, aplikasi ini bertindak sebagai **AI Video Director, Scriptwriter, dan Gerbang Kepatuhan** — mengubah foto produk & spesifikasi toko menjadi naskah Bahasa Indonesia terverifikasi, **3 varian Hook A/B/C**, **QC Scorecard `0–100`**, serta prompt siap tempel untuk **Google Flow** (per scene ≤15 detik: Hook, Pain Point, Detail Produk, Solusi, Before-After, CTA) dan **CapCut**. **Berjalan di kuota gratis (*free tier*) secara default** (kuota gratis Gemini API / fallback OpenRouter `:free`, ditambah **Mode Demo Offline** tanpa API key).
 
 ---
 
@@ -32,11 +32,16 @@ Tanpa membebani server lokal untuk render video, aplikasi ini bertindak sebagai 
 > **Catatan Mode Demo Offline:** Berjalan 100% tanpa koneksi/kuota API menggunakan templat deterministik per kategori sehingga Anda dapat menguji seluruh alur UI, Claim Ledger, Auto-Splitter Grid, ekspor `.SRT`, dan Gerbang Kepatuhan sebelum memasang API key.
 
 <details>
-<summary><b>🎬 Lihat Contoh Output Nyata (Prompt Omni Flash 1.2 + 3 Varian Hook)</b></summary>
+<summary><b>🎬 Lihat Contoh Output Nyata (Prompt per Scene + 3 Varian Hook)</b></summary>
 
-**Prompt Siap Tempel Google Flow (`Gemini Omni Flash 1.2`, 15 dtk, Frasa Positif Resmi Google):**
+**Scene 1 · Hook (6 detik, `New Scene`) — siap tempel di Google Flow:**
 ```text
-Featuring @me Indonesian female presenter presents @ProductAuthority clearly in the first second facing camera (0-3s), holds the bottle near shoulder height and tilts it gently so soft morning light highlights the authentic label while speaking naturally (3-9s), and finishes with a genuine closing nod while holding it steady in crisp center focus, set in a warm wooden Indonesian bedroom vanity table beside morning window light. Continuous 15-second 9:16 vertical medium close-up with smooth continuous single-take pacing, handheld smartphone shot with subtle natural sway. Soft morning window daylight, photorealistic UGC smartphone style. Audio: She says in natural casual Indonesian: Sebelum beli serum harian, wajib cek satu detail penting ini dulu. Di LumiGlass Niacinamide, label kemasan Niacinamide 5 persen dan Ceramide NP bikin pemakaian pagi terasa ringkas. Detail ukurannya aku taruh di komentar, produknya di Keranjang Oranye. Isolated dialogue with subtle natural indoor room ambience only. Clean unbranded background, plain surfaces, blank screens.
+Featuring @me Indonesian female presenter tilts @ProductAuthority a quarter turn in the first second catching window light and speaks straight to camera, product fully visible by the first second, set in a green Indonesian home courtyard lawn in golden afternoon daylight. Continuous 6-second 9:16 vertical medium close-up, steady handheld close-up with natural micro-movement. Bright diffused midday daylight, photorealistic UGC smartphone style. Audio: She says in natural casual Indonesian: Punya spek 5 persen, ini alasan LumiGlass Niacinamide 5 persen fungsional banget. Isolated dialogue with subtle natural outdoor breeze ambience only. Clean unbranded background, plain surfaces, blank screens.
+```
+
+**Scene 5 · Sebelum–Sesudah Rutinitas (7 detik) — kategori sensitif: kontras situasi, tangan + meja saja:**
+```text
+Featuring a single continuous clip where first half shows a crowded plain tabletop routine, second half shows a simplified tidy routine with only @ProductAuthority in frame, framed on natural adult Indonesian hands and the tabletop only, set in a green Indonesian home courtyard lawn in golden afternoon daylight. Continuous 7-second 9:16 vertical close-up, overhead top-down smartphone shot with a clean mid-clip cut. Bright diffused midday daylight, photorealistic UGC smartphone style. Audio: She says in natural casual Indonesian: Dulu rutinitasku banyak langkah, sekarang lebih ringkas dengan LumiGlass Niacinamide 5 persen. Isolated dialogue with subtle natural outdoor breeze ambience only. Clean unbranded background, plain surfaces, blank screens.
 ```
 
 **3 Varian Hook Berbeda Tipe (Gunakan Body Sama untuk Uji A/B):**
@@ -51,7 +56,7 @@ Featuring @me Indonesian female presenter presents @ProductAuthority clearly in 
 
 | Fitur | Manfaat Utama | Rujukan |
 | :--- | :--- | :--- |
-| **Profil Model Google Flow & Estimator Kredit** | Mendukung **Gemini Omni Flash 1.2** (`3–15` detik klip bicara, maks 7 referensi, *Characters*) dan **Veo 3.1 Fast/Quality** (Ingredients `8` detik, `First + Last Frame` `4/6/8` detik, rantai `Save frame -> Start frame` di Scenebuilder), lengkap dengan estimasi kredit `720p` vs draft `360p`. | [Flow Playbook](docs/GOOGLE_FLOW_PROMPT_PLAYBOOK.md) |
+| **Prompt per Scene (≤15 detik) Tanpa Pilihan Model** | Setiap video dipecah jadi scene terpisah (default **6 scene**: Hook · Pain Point · Detail Produk · Solusi · Before-After · CTA; opsi gabungan **4** atau **3 scene**). Tiap scene punya prompt siap tempel, durasi 3–15 detik dari panjang VO, dan langkah Google Flow (`New Scene`, `Save frame -> Start frame`, `First + Last Frame`, `Real Phone Clip`) — berlaku untuk model video apa pun di Flow. | [Flow Playbook](docs/GOOGLE_FLOW_PROMPT_PLAYBOOK.md) |
 | **Compliance-by-Design Indonesia (Naskah + Visual + Identitas)** | Memeriksa naskah Indonesia **sekaligus** prompt visual Inggris terhadap aturan AIGC TikTok Shop ID (Okt 2026), Shopee Video ID, & BPOM No. 18/2024. Memblokir pembandingan merendahkan produk lain, *before-after* sensitif, efek wajah/tubuh AI, cerita krisis fiktif, persona dokter/nakes, dan anak `<18` tahun. **Mengunci tombol salin saat `BLOCKED`.** | [Sumber Kebijakan](docs/POLICY_SOURCES.md) |
 | **Claim Ledger & Karantina Snippet Web** | Melacak sumber setiap spesifikasi (`label_foto`, `listing`, `catatan_user` = `VERIFIED`). Hasil pencarian web publik dikarantina (`verified=false`) agar tidak masuk ke VO tanpa verifikasi. | `src/knowledge_enricher.py` |
 | **LLM 2 Tahap (`gemini-3.8-flash`) + Juri QC `0–100`** | Tahap 1 (`temp=0.2`) mengekstrak fakta & Claim Ledger; Tahap 2 (`temp=0.72`) merancang **3 tipe hook berbeda**; Tahap 3 menilai **7 area QC (`0–100`)**, menjaga tempo `<= 2,3 kata/detik`, dan menampilkan peringatan jujur bila jatuh ke model fallback `:free` kecil. | `src/qc_engine.py`, `src/llm_client.py` |
@@ -72,8 +77,8 @@ flowchart TD
     DEMO --> COMP
     S2 --> COMP["Gerbang Kepatuhan & Juri QC 0-100<br/>Cek Naskah + Visual + Anak/Nakes/Izin Wajah"]
     COMP --> MODE{"Alur Produksi?"}
-    MODE -- "Direct / Omni 1.2" --> FLOW["Render Google Flow<br/>Omni 1.2 (3-15d) atau Veo 3.1 (8d + Scenebuilder)"]
-    MODE -- "Pro Storyboard" --> GRID["Nano Banana Grid -> Auto-Split Keyframes ZIP -> Frames to Video"]
+    MODE -- "Direct" --> FLOW["Google Flow per Scene<br/>6 scene (atau 4/3 gabungan), tiap scene maks 15d"]
+    MODE -- "Pro Storyboard" --> GRID["Flow Image Grid -> Auto-Split Keyframes ZIP -> Frames to Video"]
     MODE -- "Hybrid Real" --> HYB["2-3 Klip HP Asli + AI Lifestyle Cutaway"]
     FLOW --> CAP["Finishing CapCut (1 Sumber Suara: Suara Asli / Suara Flow / edge-tts MP3+SRT)"]
     GRID --> CAP
@@ -88,7 +93,7 @@ flowchart TD
 | Path | Peran |
 | :--- | :--- |
 | `app.py` | Antarmuka Streamlit Studio (Laptop 2-Kolom & HP 1-Kolom), `APP_PIN`, panel sesi BYOK, Claim Ledger, QC Scorecard, Auto-Splitter Grid, tab Posting & Performa |
-| `config.yaml` | Model LLM perencana (`gemini-3.8-flash`, preset OpenRouter), matriks kapabilitas & tarif kredit Google Flow (`omni_1_2`, `veo_3_1_*`), suara TTS, dan path |
+| `config.yaml` | Model LLM perencana (`gemini-3.8-flash`, preset OpenRouter), suara TTS, dan path |
 | `src/` | Modul inti: `schemas.py`, `config.py`, `compliance.py`, `knowledge_enricher.py`, `taxonomy_and_formats.py`, `shot_library.yaml`, `blueprint_engine.py`, `prompts.py`, `llm_client.py`, `qc_engine.py`, `image_prep.py`, `history_store.py`, `posting_planner.py`, `performance_store.py`, `service.py`, `exporter.py`, `voiceover.py`, `srt_export.py`, `talent_store.py` |
 | `docs/` | [USER_GUIDE.id.md](docs/USER_GUIDE.id.md), [USER_GUIDE.md](docs/USER_GUIDE.md), [GOOGLE_FLOW_PROMPT_PLAYBOOK.md](docs/GOOGLE_FLOW_PROMPT_PLAYBOOK.md), [POLICY_SOURCES.md](docs/POLICY_SOURCES.md), serta dokumen audit di `docs/tasks/` |
 | `.agents/skills/` | Definisi skill agen AI (konvensi `SKILL.md` untuk pengembangan berbantuan AI; opsional saat runtime). [`affiliate-video-director-pro`](.agents/skills/affiliate-video-director-pro/SKILL.md) menjadi rujukan tunggal |
@@ -152,10 +157,10 @@ streamlit run app.py
 
 - **Error HTTP `429` / `404` pada Gemini:** Router otomatis beralih ke model cadangan (`gemini-3.6-flash`, `gemini-3.1-flash-lite`) atau OpenRouter, serta menampilkan *badge* peringatan bila jatuh ke model `:free` kecil.
 - **Kotak prompt terkunci (`BLOCKED`):** Ditemukan pelanggaran keras (mis. klaim menyembuhkan, merendahkan merek lain, atau izin wajah avatar belum dicentang). Klik **`Perbaiki klaim & visual otomatis`** atau centang izin wajah.
-- **Bedanya mode `15s`, `10s`, dan `8s`:** Klip tunggal `15s` (`~60` kredit di 720p) dan `10s` (`~30` kredit, ramah akun gratis) berjalan di **Gemini Omni Flash 1.2**. Untuk **Veo 3.1**, klip *Ingredients* dibatasi `8s` — sambung klip berikutnya memakai `Save frame -> Start frame` di **Scenebuilder**.
+- **Kenapa dipecah per scene?** Google Flow membatasi satu kali generate maksimal 15 detik, jadi cerita Hook → Pain → Detail → Solusi → Before-After → CTA dibuat scene demi scene dengan ingredient yang sama lalu disusun di CapCut. Bila durasi persis tidak tersedia di Flow, pakai yang terdekat lalu potong di CapCut.
 - **Gagal membuat MP3 `edge-tts` saat offline:** `edge-tts` membutuhkan koneksi internet; file subtitle `.SRT` tetap dibuat secara lokal.
 
-**Glosarium Singkat:** **`@ProductAuthority`** = foto produk utuh berlatar bersih pengunci bentuk di Flow · **`@me`** = tag wajah avatar dewasa berizin di Flow · **Gemini Omni Flash 1.2** = model Flow `3–15` detik multi-referensi · **Veo 3.1** = model Flow `4/6/8` detik pendukung transisi `First + Last Frame` · **Nano Banana** = model gambar Flow untuk packshot bersih & grid storyboard · **Hybrid Real** = gabungan 2–3 klip HP asli + *cutaway* AI · **Claim Ledger** = tabel verifikasi sumber klaim sebelum masuk naskah · **BYOK** = *Bring Your Own Key* di memori sesi browser.
+**Glosarium Singkat:** **`@ProductAuthority`** = foto produk utuh berlatar bersih pengunci bentuk di Flow · **`@me`** = tag wajah avatar dewasa berizin di Flow · **Hybrid Real** = gabungan 2–3 klip HP asli + *cutaway* AI · **Claim Ledger** = tabel verifikasi sumber klaim sebelum masuk naskah · **BYOK** = *Bring Your Own Key* di memori sesi browser.
 
 ---
 

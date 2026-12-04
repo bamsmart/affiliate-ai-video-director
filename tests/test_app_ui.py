@@ -51,29 +51,22 @@ def test_app_has_only_product_uploader_and_supports_deep_7_scene_product_knowled
 
     record_3 = at.session_state["record"]
     assert record_3 is not None
-    # Default clip duration on Omni 1.2 is 15s single-take continuous flow
-    assert at.get_by_key("clip_duration_select").value == "15s"
+    # Default: 6 separate scenes (Hook, Pain, Detail, Solusi, Before-After, CTA), each its own <=15 s prompt
+    assert at.get_by_key("scene_structure_select").value == "6_scene"
     rendered_codes = [c.value for c in at.code]
-    assert any(
-        "15-second" in code
-        and "smooth continuous single-take pacing" in code
-        and "Clean unbranded background, plain surfaces, blank screens." in code
-        for code in rendered_codes
-    )
-
-    # Switching clip duration to 8s shows single-scene talking prompt
-    at.get_by_key("clip_duration_select").set_value("8s").run()
-    assert not at.exception
-    rendered_8s = [c.value for c in at.code]
-    voice_prompt = record_3.blueprint.scenes[0].flow_voice_prompt_en
-    assert voice_prompt in rendered_8s
-    assert record_3.blueprint.scenes[0].vo_script_id in voice_prompt
-    assert "@ProductAuthority" in voice_prompt and " @me " in voice_prompt
-    assert "says in natural casual indonesian" in voice_prompt.lower()
+    assert len(record_3.blueprint.scenes) == 6
+    for sc in record_3.blueprint.scenes:
+        assert sc.flow_voice_prompt_en in rendered_codes
+        assert 3 <= sc.duration_sec <= 15
+        assert f"{sc.duration_sec}-second" in sc.flow_voice_prompt_en
+        assert sc.vo_script_id in sc.flow_voice_prompt_en
+        assert "says in natural casual indonesian" in sc.flow_voice_prompt_en.lower()
+    page_text = " ".join(str(m.value) for m in at.markdown) + " " + " ".join(rendered_codes)
+    for banned in ("Omni", "Veo", "Nano Banana", "omni_1_2", "veo_3_1"):
+        assert banned not in page_text, f"model name '{banned}' leaked into the UI"
     assert record_3.workflow_mode.value == "storyboard_first"
-    assert record_3.blueprint.flow_setup.storyboard_grid_layout == "2x2"
+    assert record_3.blueprint.flow_setup.storyboard_grid_layout == "3x2"
     assert "@ProductAuthority" in record_3.blueprint.flow_setup.storyboard_grid_prompt_en
-    assert len(record_3.blueprint.scenes) == 3
     for sc in record_3.blueprint.scenes:
         assert "@ProductAuthority" in sc.keyframe_image_prompt_en
         assert " @me " in sc.keyframe_image_prompt_en
@@ -88,8 +81,6 @@ def test_app_has_only_product_uploader_and_supports_deep_7_scene_product_knowled
         assert "indonesian" in low
         assert "Clean unbranded background, plain surfaces, blank screens." in p
         assert len(p.split()) <= 45
-        if sc.flow_action == "Extend":
-            assert p.startswith("Seamless continuation from the previous frame,")
     assert len(record_3.blueprint.product_knowledge.technical_specs_and_materials) >= 3
     assert "📌" in record_3.blueprint.product_knowledge.pinned_comment_faq_id
     assert "Deskripsi/Spesifikasi Toko" in record_3.knowledge_sources
@@ -102,18 +93,20 @@ def test_app_has_only_product_uploader_and_supports_deep_7_scene_product_knowled
     assert not at.exception
     assert at.session_state["record"].blueprint.scenes[0].vo_script_id != first_hook_vo
 
-    # Test 40-45 detik (7 scene deep review) + TikTok Shop CTA
-    at.get_by_key("duration_preset").set_value("40-45 detik (7 scene deep)").run()
+    # Blended 3-scene structure + TikTok Shop CTA still covers all six elements
+    at.get_by_key("scene_structure_select").set_value("3_scene").run()
     at.get_by_key("platform_mode_select").set_value("tiktok").run()
     at.button(key="btn_generate_blueprint").click().run()
     assert not at.exception
 
-    record_7 = at.session_state["record"]
-    assert len(record_7.blueprint.scenes) == 7
-    roles = [s.role for s in record_7.blueprint.scenes]
-    assert "Bedah Spek" in roles
-    assert "Objection Killer" in roles
-    assert "keranjang kuning" in record_7.blueprint.scenes[-1].vo_script_id.lower()
+    record_b = at.session_state["record"]
+    assert len(record_b.blueprint.scenes) == 3
+    assert [e for s in record_b.blueprint.scenes for e in s.elements] == [
+        "hook", "pain", "detail", "solusi", "before_after", "cta"
+    ]
+    assert record_b.blueprint.scenes[0].role == "Hook + Pain Point"
+    assert all(s.duration_sec <= 15 for s in record_b.blueprint.scenes)
+    assert "keranjang kuning" in record_b.blueprint.scenes[-1].vo_script_id.lower()
 
 
 def test_cloud_pin_gate_blocks_until_correct_pin(tmp_path: Path, monkeypatch):

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from src.blueprint_engine import count_words
+from src.blueprint_engine import build_scene_flow_steps, count_words
 from src.compliance import ComplianceReport
 from src.schemas import SavedBlueprintRecord
 from src.srt_export import save_blueprint_srt
@@ -27,8 +27,8 @@ def render_blueprint_markdown(
         "## 1. Ringkasan Strategi",
         f"- **Project ID:** `{record.project_id}`",
         f"- **Tujuan & Format UGC:** `{bp.video_goal.value}` · `{bp.ugc_format.value}`",
-        f"- **Model Google Flow:** `{bp.flow_model.value}` | **Strategi Suara:** `{bp.audio_strategy.value}`",
-        f"- **Estimasi Kredit Flow:** ~{record.estimated_credits_720p} kredit (720p) / ~{record.estimated_credits_360p} kredit (Draft 360p)",
+        f"- **Struktur Scene:** {len(bp.scenes)} scene (tiap scene maks 15 detik, generate terpisah) · ±{sum(s.duration_sec for s in bp.scenes)} detik total",
+        f"- **Strategi Suara:** `{bp.audio_strategy.value}`",
         f"- **Kategori:** {pa.category} (`{pa.taxonomy_id}`) | **Lokasi:** {pa.recommended_setting_id}",
         f"- **Platform:** `{record.platform_mode.value}` | **Engine AI:** `{record.model_used}` (`{record.quality_tier}`)",
         f"- **Status Kepatuhan:** `{compliance_report.status}` | **Kemiripan Riwayat:** `{record.similarity_score:.0%}`",
@@ -82,19 +82,19 @@ def render_blueprint_markdown(
     lines.extend(
         [
             "",
-            f"**Storyboard Contact Sheet Grid Prompt ({fs.storyboard_grid_layout} — Nano Banana):**",
+            f"**Storyboard Contact Sheet Grid Prompt ({fs.storyboard_grid_layout} — mode Gambar Google Flow):**",
             "```text",
             fs.storyboard_grid_prompt_en,
             "```",
             "",
-            "**Frames First + Last Prompt (Veo 3.1 State Change):**",
+            "**Frames First + Last Prompt (perubahan kondisi):**",
             "```text",
             fs.start_to_end_prompt_en,
             "```",
             "",
             "---",
             "",
-            "## 4. Shot List & Prompt per Klip",
+            "## 4. Prompt Siap Pakai per Scene (generate satu per satu, susun di CapCut)",
         ]
     )
 
@@ -103,11 +103,12 @@ def render_blueprint_markdown(
         lines.extend(
             [
                 "",
-                f"### Klip {s.scene_number} ({s.role}) — {s.duration_sec}s · Model `{s.flow_model.value}`",
-                f"- **Langkah Scenebuilder:** `{s.flow_action}` | **Shot ID:** `{s.shot_id}` (`risk={s.action_risk_level}`)",
-                f"- **Continuity:** {s.continuity_note}",
+                f"### Scene {s.scene_number}: {s.role} — {s.duration_sec} detik",
+                f"- **Cara buat:** `{s.flow_action}` | **Shot ID:** `{s.shot_id}` (`risk={s.action_risk_level}`)",
+                *[f"  {i}. {step}" for i, step in enumerate(build_scene_flow_steps(s.flow_action, s.duration_sec, "@me" in (s.flow_voice_prompt_en or s.flow_prompt_en), s.scene_number), start=1)],
+                f"- **Catatan:** {s.continuity_note}",
                 "",
-                "**Keyframe Image Prompt (Nano Banana):**",
+                "**Keyframe Image Prompt (mode Gambar, opsional):**",
                 "```text",
                 s.keyframe_image_prompt_en,
                 "```",

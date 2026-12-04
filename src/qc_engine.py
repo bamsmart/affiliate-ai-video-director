@@ -8,13 +8,14 @@ from src.blueprint_engine import count_words
 from src.compliance import ComplianceReport
 from src.schemas import (
     AudioStrategy,
+    MAX_FLOW_SCENE_SEC,
+    MIN_FLOW_SCENE_SEC,
     BlueprintResponse,
-    FlowModelProfile,
     PromoData,
     QCAreaScore,
     QCScorecard,
 )
-from src.taxonomy_and_formats import WORDS_PER_SEC_TARGET
+from src.taxonomy_and_formats import SCENE_ELEMENT_ORDER, SCENE_ELEMENTS, WORDS_PER_SEC_TARGET
 
 
 def evaluate_qc_scorecard(
@@ -101,13 +102,22 @@ def evaluate_qc_scorecard(
     usp_count = len(bp.product_analysis.usp)
     has_proof_specs = len(bp.product_knowledge.technical_specs_and_materials) >= 2
     ben_pts = 15 if (1 <= usp_count <= 4 and has_proof_specs) else 10
+    covered = {e for sc in bp.scenes for e in sc.elements}
+    missing = [SCENE_ELEMENTS[e].label_id for e in SCENE_ELEMENT_ORDER if e not in covered]
+    ben_reason = "Fokus <=3 fitur utama di VO dengan bukti material jelas." if ben_pts == 15 else "Perjelas hubungan fitur ke manfaat harian."
+    ben_fix = "" if ben_pts == 15 else "Isi 2–3 fitur utama pada kolom input produk."
+    if missing:
+        ben_pts = max(0, ben_pts - 5)
+        ben_reason = f"Unsur cerita belum lengkap: {', '.join(missing)}."
+        ben_fix = "Buat ulang agar Hook, Pain Point, Detail Produk, Solusi, Before-After, dan CTA semuanya ada."
+        red_flags.append(f"Unsur scene hilang: {', '.join(missing)}.")
     areas.append(
         QCAreaScore(
-            area="Benefit Clarity (Feature→Benefit→Proof)",
+            area="Struktur Cerita & Benefit (Hook→Pain→Detail→Solusi→Before-After→CTA)",
             score=ben_pts,
             max_score=15,
-            reason="Fokus <=3 fitur utama di VO dengan bukti material jelas." if ben_pts == 15 else "Perjelas hubungan fitur ke manfaat harian.",
-            fix_hint="" if ben_pts == 15 else "Isi 2–3 fitur utama pada kolom input produk.",
+            reason=ben_reason,
+            fix_hint=ben_fix,
         )
     )
 
@@ -117,13 +127,10 @@ def evaluate_qc_scorecard(
     for sc in bp.scenes:
         wc = count_words(sc.vo_script_id)
         wps = wc / float(max(1, sc.duration_sec))
-        if sc.flow_model != FlowModelProfile.OMNI_1_2 and sc.duration_sec not in (4, 6, 8):
+        if not (MIN_FLOW_SCENE_SEC <= sc.duration_sec <= MAX_FLOW_SCENE_SEC):
             dur_pts -= 5
-            dur_issues.append(f"Scene {sc.scene_number} durasi {sc.duration_sec}s tidak valid di Veo 3.1")
-            red_flags.append(f"Durasi {sc.duration_sec}s tidak didukung Veo 3.1.")
-        elif sc.flow_model == FlowModelProfile.OMNI_1_2 and not (3 <= sc.duration_sec <= 15):
-            dur_pts -= 5
-            dur_issues.append(f"Scene {sc.scene_number} durasi {sc.duration_sec}s di luar batas Omni 1.2")
+            dur_issues.append(f"Scene {sc.scene_number} durasi {sc.duration_sec}s di luar batas 3–15 detik per generate")
+            red_flags.append(f"Scene {sc.scene_number} lebih dari 15 detik: pecah jadi 2 scene.")
         if wps > WORDS_PER_SEC_TARGET + 0.25:
             dur_pts -= 3
             dur_issues.append(f"Scene {sc.scene_number} terlalu padat ({wps:.1f} kata/dtk)")
@@ -133,14 +140,7 @@ def evaluate_qc_scorecard(
         if bp.audio_strategy in (AudioStrategy.REAL_VOICE, AudioStrategy.TTS_CAPCUT) and "says in natural" in vp_low:
             dur_pts -= 5
             dur_issues.append("Dua sumber suara bertabrakan (dialog di prompt + VO eksternal)")
-            red_flags.append("Konflik dua suara: dialog Veo aktif saat strategi suara eksternal dipilih.")
-
-        # Veo 3.1 talking clip on Frames/Extend voice reference warning
-        if sc.flow_model != FlowModelProfile.OMNI_1_2 and bp.audio_strategy in (AudioStrategy.VEO_LIPSYNC, AudioStrategy.FLOW_VOICE_REF) and count_words(sc.vo_script_id) > 4:
-            if sc.scene_number > 1 and sc.flow_action in ("Save frame -> Start frame", "Extend", "First + Last Frame"):
-                dur_pts -= 3
-                dur_issues.append(f"Scene {sc.scene_number} bicara di Veo 3.1 memakai {sc.flow_action} (suara Veo dapat berubah di Frames/Extend)")
-                red_flags.append(f"Klip bicara Scene {sc.scene_number} di Veo 3.1 memakai {sc.flow_action}; gunakan Omni Flash 1.2, Ingredients, atau Suara Asli HP/TTS.")
+            red_flags.append("Konflik dua suara: dialog Google Flow aktif saat strategi suara eksternal dipilih.")
 
         if "jump to" in (sc.flow_action or "").lower() or "no text overlays" in (sc.flow_prompt_en or "").lower():
             dur_pts -= 3
@@ -152,8 +152,8 @@ def evaluate_qc_scorecard(
             area="Duration & Lip-Sync Fit",
             score=dur_pts,
             max_score=10,
-            reason="Durasi valid untuk model Flow terpilih, tempo <=2,3 kata/dtk, 1 sumber suara." if not dur_issues else "; ".join(dur_issues),
-            fix_hint="" if dur_pts == 10 else "Pangkas 2–3 kata VO atau sesuaikan durasi klip.",
+            reason="Tiap scene 3–15 detik, tempo <=2,3 kata/dtk, 1 sumber suara." if not dur_issues else "; ".join(dur_issues),
+            fix_hint="" if dur_pts == 10 else "Pangkas 2–3 kata VO atau sesuaikan durasi scene.",
         )
     )
 

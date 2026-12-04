@@ -11,7 +11,6 @@ from src.schemas import (
     BlueprintResponse,
     CapCutFinishing,
     ClaimItem,
-    FlowModelProfile,
     FlowScene,
     FlowSetup,
     LocationLockMode,
@@ -29,12 +28,17 @@ from src.schemas import (
     WorkflowMode,
 )
 from src.taxonomy_and_formats import (
+    DEFAULT_SCENE_STRUCTURE,
     FORMAT_CATALOG,
     POSITIVE_CLEAN_FRAME_SUFFIX,
+    SCENE_ELEMENTS,
     build_hybrid_real_clips,
     build_three_hook_variants,
     classify_product_taxonomy,
+    default_scene_duration,
     max_words_for_duration,
+    resolve_scene_structure,
+    scene_role_label,
     select_data_backed_cta,
     select_variation_recipe,
     trim_vo_to_word_budget,
@@ -42,12 +46,12 @@ from src.taxonomy_and_formats import (
 
 COMMERCIAL_DIRECTOR_SYSTEM_PROMPT = """\
 ### ROLE & IDENTITY — AFFILIATE VIDEO DIRECTOR PRO
-Anda adalah **Affiliate Video Director Pro** (Senior AI Video Director, UGC Creator, & Scriptwriter Specialist) yang memproduksi video affiliate vertikal `9:16` di **Google Flow** (**Gemini Omni Flash 1.2**, **Veo 3.1**, **Nano Banana**) untuk **TikTok Shop by Tokopedia** dan **Shopee Video Indonesia**.
+Anda adalah **Affiliate Video Director Pro** (Senior AI Video Director, UGC Creator, & Scriptwriter Specialist) yang memproduksi video affiliate vertikal `9:16` di **Google Flow** (per scene, lalu disusun di CapCut) untuk **TikTok Shop by Tokopedia** dan **Shopee Video Indonesia**.
 
 Setiap rencana video WAJIB lulus 4 gerbang secara berurutan:
 1. **SAFE (Anti-Banned):** Patuh aturan AIGC TikTok Shop ID (21 Okt 2026), Shopee Video ID, & BPOM No. 18/2024:
    - DILARANG membandingkan atau merendahkan produk/merek lain (ganti "Kelemahan Produk Lain" menjadi **"Kriteria yang perlu dicek sebelum membeli"**).
-   - DILARANG `Before vs After` pada kategori sensitif (kecantikan, perawatan diri, kesehatan, suplemen, bayi) dan DILARANG memalsukan efek hasil pemakaian di wajah/kulit/tubuh lewat AI.
+   - Unsur **Before-After** WAJIB berupa kontras SITUASI/RUTINITAS (berantakan -> rapi, ribet -> praktis). DILARANG memalsukan efek hasil pemakaian di wajah/kulit/tubuh lewat AI, DILARANG angka hasil, DILARANG menampilkan produk/merek lain. Pada kategori sensitif (kecantikan, perawatan diri, kesehatan, suplemen, bayi) jangan tulis frasa "before after" — sebut "sebelum–sesudah rutinitas" dan bingkai tangan + meja saja.
    - DILARANG mengarang cerita sedih/krisis demi memancing pembelian.
    - DILARANG persona dokter/apoteker/tenaga kesehatan dan DILARANG menampilkan anak/remaja di bawah 18 tahun pada visual AI (gunakan tangan orang dewasa saja).
    - DILARANG memvisualisasikan produk yang sedang dipromosikan dalam keadaan rusak, patah, bocor, robek, atau cacat di adegan mana pun!
@@ -55,11 +59,11 @@ Setiap rencana video WAJIB lulus 4 gerbang secara berurutan:
 3. **WATCHABLE (UGC Asli):** Gerakan langsung terjadi di 0–1 detik pertama, produk terlihat <=1 detik, tanpa sapaan "Halo guys", bahasa lisan Indonesia natural dengan kecepatan **2,2–2,3 kata/detik** (8 dtk <=18 kata, 15 dtk <=34 kata, selesai >=0,7 detik sebelum cut). Berikan **3 varian Hook berbeda tipe**.
 4. **SELLS (Feature -> Benefit -> Proof + Data-Backed CTA):** Maksimal 3 fitur utama di VO dengan pola *Fitur -> Manfaat Harian -> Bukti*, sisanya taruh di Pinned Comment. Gunakan urgensi/social proof HANYA bila data promo nyata tersedia; bila tidak ada, gunakan CTA edukatif netral.
 
-### ATURAN PRODUKSI GOOGLE FLOW TERKINI
-- **Profil Model:**
-  - `omni_1_2` (**Gemini Omni Flash 1.2**): durasi 3–15 detik (langkah 1 detik), mendukung multi-ingredient, *Characters* dengan suara konsisten, dan edit percakapan.
-  - `veo_3_1_fast` / `veo_3_1_quality` (**Veo 3.1**): Ingredients hanya **8 detik**; Frames First / First+Last **4, 6, atau 8 detik**; Extend hanya dari klip 8 detik (berjalan di Veo 3.1 Lite).
-- **Rantai Klip Scenebuilder:** Gunakan `New Scene`, `Save frame -> Start frame`, `First + Last Frame`, `Extend`, atau `Real Phone Clip`. **JANGAN pernah menulis `Jump to`** (sudah dihapus dari Google Flow).
+### ATURAN PRODUKSI GOOGLE FLOW (TANPA PILIHAN MODEL)
+- **Jangan menyebut, memilih, atau merekomendasikan nama model AI video/gambar** di field mana pun — cukup tulis "Google Flow". Model berganti seiring waktu; blueprint harus tetap berlaku.
+- **Video dibuat PER SCENE:** setiap scene = 1 kali generate di Google Flow dengan durasi **3–15 detik (maksimal 15 detik)**. Scene di-generate terpisah dengan ingredient yang sama lalu disusun berurutan di CapCut.
+- **6 Unsur Cerita Wajib:** Hook -> Pain Point -> Detail Produk -> Solusi -> Before-After -> CTA. Default 1 unsur per scene; 2 unsur berurutan boleh digabung dalam 1 scene asalkan keenamnya tetap ada. Isi `elements` tiap scene dengan kunci: `hook`, `pain`, `detail`, `solusi`, `before_after`, `cta`.
+- **Cara Buat Scene:** `New Scene` (default, generate terpisah), `Save frame -> Start frame`, `First + Last Frame`, atau `Real Phone Clip`. **JANGAN pernah menulis `Jump to`**.
 - **Struktur Prompt Bahasa Inggris & Akhiran Positif (Panduan Resmi Google):**
   - Tag langsung `@ProductAuthority` (dan `@me Indonesian ... presenter` bila mode Avatar) tanpa mendeskripsikan ulang warna/logo/bagian fisik yang sudah ada di foto referensi.
   - Pisahkan instruksi suara di kalimat sendiri diawali `Audio:` menggunakan format `says:` untuk dialog, atau ambience murni bila strategi suara adalah Suara Asli / TTS CapCut (jangan pernah membuat 2 suara bertabrakan!).
@@ -195,14 +199,13 @@ Kembalikan HANYA JSON valid sesuai skema berikut:
 def build_blueprint_messages(
     product_image_urls: list[str],
     profile: TalentSavedProfile,
-    scene_count: int = 3,
+    scene_structure: str = DEFAULT_SCENE_STRUCTURE,
     extra_note: str = "",
     previous_hooks: list[str] | None = None,
     platform_mode: PlatformMode = PlatformMode.SHOPEE,
     knowledge_context_text: str = "",
     workflow_mode: WorkflowMode = WorkflowMode.STORYBOARD_FIRST,
-    flow_model: FlowModelProfile = FlowModelProfile.OMNI_1_2,
-    audio_strategy: AudioStrategy = AudioStrategy.VEO_LIPSYNC,
+    audio_strategy: AudioStrategy = AudioStrategy.FLOW_DIALOGUE,
     video_goal: VideoGoal = VideoGoal.FAST_SALES,
     ugc_format: UGCFormat = UGCFormat.PROBLEM_SOLUTION,
     promo_data: PromoData | None = None,
@@ -212,19 +215,18 @@ def build_blueprint_messages(
     """Stage B Creative Director Prompt building policy-safe, varied Flow blueprints."""
     schema_hint = _compact_schema_json(BlueprintResponse)
     fmt_spec = FORMAT_CATALOG.get(ugc_format, FORMAT_CATALOG[UGCFormat.PROBLEM_SOLUTION])
-    roles_plan = ", ".join(
-        f"Scene {i + 1}: {r}"
-        for i, r in enumerate(
-            fmt_spec.default_scene_roles[:scene_count]
-            if len(fmt_spec.default_scene_roles) >= scene_count
-            else [*fmt_spec.default_scene_roles, *(["Detail & Bukti"] * max(0, scene_count - len(fmt_spec.default_scene_roles)))][:scene_count]
+    structure = resolve_scene_structure(scene_structure)
+    scene_count = len(structure.scenes)
+    is_sensitive = bool(stage1_analysis and stage1_analysis.product_analysis.is_sensitive_category)
+    plan_lines = []
+    for i, elems in enumerate(structure.scenes, start=1):
+        dur = default_scene_duration(elems)
+        guides = " ".join(f"[{SCENE_ELEMENTS[e].label_id}] {SCENE_ELEMENTS[e].vo_guide_id}" for e in elems)
+        plan_lines.append(
+            f"- Scene {i}: `{scene_role_label(elems, is_sensitive)}` · elements={list(elems)} · ±{dur} dtk "
+            f"(maks {max_words_for_duration(dur)} kata VO) — {guides}"
         )
-    )
-    dur_rule = (
-        "Model `omni_1_2` (Gemini Omni Flash 1.2): durasi tiap klip valid antara 3–15 detik (langkah 1 detik), maks 2,3 kata/detik."
-        if flow_model == FlowModelProfile.OMNI_1_2
-        else "Model `veo_3_1`: Klip 1 (Ingredients) WAJIB 8 detik (<=18 kata VO); klip lainnya 4, 6, atau 8 detik menggunakan `Save frame -> Start frame` atau `First + Last Frame`."
-    )
+    roles_plan = "\n".join(plan_lines)
 
     anti_spam_block = ""
     if previous_hooks:
@@ -265,11 +267,14 @@ def build_blueprint_messages(
         )
 
     user_prompt = f"""
-Susun Production Blueprint `{ugc_format.value}` ({scene_count} Klip: {roles_plan}) rasio 9:16 untuk Google Flow -> CapCut.
+Susun Production Blueprint {scene_count} scene terpisah rasio 9:16 untuk Google Flow -> CapCut (`scene_structure` = `{structure.key}`).
+Setiap scene di-generate sendiri (maks 15 detik per scene) lalu disusun berurutan di CapCut.
+
+Rencana Scene (WAJIB diikuti urutan & `elements`-nya):
+{roles_plan}
 
 Konfigurasi Produksi:
-- Tujuan Video: `{video_goal.value}` | Format UGC: `{fmt_spec.label_id}` ({fmt_spec.summary_id})
-- Model Google Flow: `{flow_model.value}` — {dur_rule}
+- Tujuan Video: `{video_goal.value}` | Gaya/Angle Format UGC: `{fmt_spec.label_id}` ({fmt_spec.summary_id}) — terapkan sebagai gaya bicara & sudut cerita di dalam 6 unsur di atas
 - Strategi Suara: `{audio_strategy.value}` (1 sumber suara konsisten, pantang dobel!)
 - Mode Alur: `{workflow_mode.value}`
 - Subjek: {_presence_instruction(profile)} | Segmen Pembeli: `{profile.buyer_segment.value}`
@@ -286,11 +291,12 @@ Konteks Referensi Produk:
 Syarat Mutlak Kualitas & Kepatuhan:
 1. Hasilkan TEPAT **3 `hook_variants` dari 3 `hook_type` berbeda** (visual 0–1 detik produk langsung terlihat + teks <=6 kata + verbal tanpa 'Halo guys').
 2. Isi `claim_ledger` dengan jujur (`verified=true` hanya untuk `label_foto`, `listing`, `catatan_user`; `riset_web` wajib `verified=false` dan dilarang masuk ke `vo_script_id`).
-3. DILARANG menulis adegan "Kelemahan Produk Lain", DILARANG `Before vs After` untuk kategori sensitif, DILARANG anak <18 tahun atau persona dokter/apoteker.
-4. Kecepatan bicara `vo_script_id` maksimal **2,3 kata/detik** per klip (8 dtk <=18 kata; total 15 dtk <=34 kata) dan bebas singkatan chat.
-5. Gunakan langkah `New Scene`, `Save frame -> Start frame`, `First + Last Frame`, atau `Extend` — DILARANG kata `Jump to`.
+3. DILARANG menulis adegan "Kelemahan Produk Lain", DILARANG anak <18 tahun atau persona dokter/apoteker. Scene Before-After hanya kontras situasi/rutinitas — tanpa efek di wajah/kulit/tubuh.
+4. Kecepatan bicara `vo_script_id` maksimal **2,3 kata/detik** per scene (contoh 6 dtk <=14 kata, 8 dtk <=18 kata, 15 dtk <=34 kata) dan bebas singkatan chat. `duration_sec` tiap scene 3–15.
+5. `flow_action`: `New Scene` (default), `Save frame -> Start frame`, `First + Last Frame`, atau `Real Phone Clip` — DILARANG kata `Jump to`.
 6. Akhiri setiap prompt Bahasa Inggris dengan kalimat positif: `{POSITIVE_CLEAN_FRAME_SUFFIX}` (tanpa kata `no`/`don't`, tanpa kurung siku `[...]`, tanpa kutip ganda `"`).
-7. Jumlah item di `scenes` TEPAT {scene_count} (nomor 1 s.d. {scene_count}).
+7. Jumlah item di `scenes` TEPAT {scene_count} (nomor 1 s.d. {scene_count}) dengan `elements` persis seperti Rencana Scene.
+8. Jangan menyebut nama model AI video/gambar apa pun (cukup "Google Flow").
 
 Kembalikan HANYA JSON valid sesuai skema berikut:
 {schema_hint}
@@ -312,13 +318,11 @@ def build_regenerate_hook_messages(
     previous_hooks: list[str],
     platform_mode: PlatformMode = PlatformMode.SHOPEE,
 ) -> list[dict[str, Any]]:
-    """Regenerate Scene 1 Hook + 3 fresh HookVariants respecting model duration limits (no forced 5s!)."""
+    """Regenerate the opening (Hook) scene + 3 fresh HookVariants within the 3–15 s per-scene limit."""
     schema_hint = _compact_schema_json(RegeneratedHookPayload)
-    target_dur = (
-        8
-        if blueprint.flow_model != FlowModelProfile.OMNI_1_2
-        else max(3, min(6, blueprint.scenes[0].duration_sec))
-    )
+    first = blueprint.scenes[0]
+    target_dur = max(3, min(15, first.duration_sec))
+    first_elements = list(first.elements) or ["hook"]
     max_words = max_words_for_duration(target_dur)
     scene_2_summary = (
         blueprint.scenes[1].model_dump_json(indent=2)
@@ -335,7 +339,7 @@ Buat ulang Scene 1 (Hook) beserta 3 `hook_variants` berbeda tipe untuk produk be
 
 Produk: {blueprint.product_analysis.product_name} ({blueprint.product_analysis.category})
 Klaim Terverifikasi: {verified_specs}
-Model Flow: `{blueprint.flow_model.value}` | Durasi Klip 1 Valid: `{target_dur}` detik (maks `{max_words}` kata VO)
+Scene 1: `{first.role}` (elements={first_elements}) | Durasi: `{target_dur}` detik (maks `{max_words}` kata VO)
 Subjek: {_presence_instruction(profile)}
 Gaya Bicara: {_persona_instruction(profile.persona)}
 Scene 2 Tujuan Sambungan:
@@ -345,7 +349,9 @@ Daftar Hook Lama yang DILARANG Diulang:
 {used_hooks}
 
 Aturan Ketat:
-- `scene_1.scene_number` = 1, `scene_1.role` = "Hook", `scene_1.flow_model` = "{blueprint.flow_model.value}", `scene_1.flow_action` = "New Scene", `scene_1.duration_sec` = {target_dur}.
+- `scene_1.scene_number` = 1, `scene_1.role` = "{first.role}", `scene_1.elements` = {first_elements}, `scene_1.flow_action` = "New Scene", `scene_1.duration_sec` = {target_dur}.
+- Bila Scene 1 juga memuat unsur lain (mis. Pain Point), tetap sampaikan unsur itu setelah hook.
+- Jangan menyebut nama model AI video/gambar apa pun.
 - Produk wajib terlihat di 0–1 detik pertama, dilarang sapaan "Halo guys", maksimal `{max_words}` kata VO.
 - Tutup `scene_1.flow_prompt_en` dengan `{POSITIVE_CLEAN_FRAME_SUFFIX}` tanpa kata `no`/`don't` dan tanpa `Jump to`.
 
@@ -361,12 +367,11 @@ Kembalikan HANYA JSON valid sesuai skema berikut:
 
 def build_offline_demo_blueprint(
     profile: TalentSavedProfile,
-    scene_count: int = 3,
+    scene_structure: str = DEFAULT_SCENE_STRUCTURE,
     extra_note: str = "",
     variation_index: int = 0,
     platform_mode: PlatformMode = PlatformMode.SHOPEE,
-    flow_model: FlowModelProfile = FlowModelProfile.OMNI_1_2,
-    audio_strategy: AudioStrategy = AudioStrategy.VEO_LIPSYNC,
+    audio_strategy: AudioStrategy = AudioStrategy.FLOW_DIALOGUE,
     video_goal: VideoGoal = VideoGoal.FAST_SALES,
     ugc_format: UGCFormat | None = None,
     promo_data: PromoData | None = None,
@@ -381,6 +386,8 @@ def build_offline_demo_blueprint(
         else "LumiGlass Niacinamide 5% + Ceramide NP Serum 30ml"
     )
     tax_spec = classify_product_taxonomy(prod_name, "", raw_specs_text)
+    plan = resolve_scene_structure(scene_structure).scenes
+    scene_count = len(plan)
     recipe = select_variation_recipe(
         product_key=prod_name,
         variation_index=variation_index,
@@ -390,6 +397,7 @@ def build_offline_demo_blueprint(
         preferred_format=ugc_format,
         buyer_segment=profile.buyer_segment,
         past_fingerprints=past_fingerprints,
+        scene_plan=plan,
     )
     chosen_format: UGCFormat = ugc_format or recipe["ugc_format"]
     fmt_spec = FORMAT_CATALOG[chosen_format]
@@ -490,114 +498,71 @@ def build_offline_demo_blueprint(
         f"{subject_clause}, uniform framing and {setting_desc} across all panels. {POSITIVE_CLEAN_FRAME_SUFFIX}"
     )
 
-    # Distinct body script angles rotated by variation_index so VO overlap across runs stays low (<0.60 similarity!)
+    # Distinct per-element script angles rotated by variation step so VO overlap across runs stays low
     short_prod = " ".join(prod_name.split()[:3])
-    body_templates_pool = [
-        (
-            "Kriteria Memilih",
-            f"Pas cari {tax_spec.label_id.lower()}, cek dulu tekstur dan kerapian detailnya supaya nyaman dipakai.",
-            "Cek detail sebelum beli",
-            "Solusi & Bukti",
-            f"Di {short_prod}, {spec_lines[0].lower().rstrip('.')} bikin pemakaian pagi terasa ringkas.",
-            "Ringkas buat harian",
-        ),
-        (
-            "Alasan Fungsional",
-            f"Banyak yang suka {short_prod} karena praktis ditata dan enak digenggam untuk aktivitas padat.",
-            "Praktis tiap aktivitas",
-            "Detail Material",
-            f"Bagian utamanya rapi, {spec_lines[-1].lower().rstrip('.')} sehingga mudah dipadukan setiap hari.",
-            "Detail rapi & jelas",
-        ),
-        (
-            "Tips Pemakaian",
-            f"Cara pakainya simpel banget tanpa langkah ribet waktu lagi buru-buru berangkat kerja.",
-            "Cara pakai simpel",
-            "Jawaban Keraguan",
-            f"Soal kenyamanan, {spec_lines[0].lower().rstrip('.')} terasa pas untuk rutinitas di rumah.",
-            "Nyaman buat rutinitas",
-        ),
-        (
-            "Momen Rutinitas",
-            f"Mulai dari meja pagi sampai sore hari, {short_prod} gampang dijangkau kapan pun dibutuhkan.",
-            "Siap dipakai seharian",
-            "Poin Unggulan",
-            f"Fokus utamanya jelas pada fungsi harian yang terukur sesuai deskripsi etalase toko.",
-            "Fungsi harian terukur",
-        ),
-        (
-            "Bedah Konstruksi",
-            f"Dari jarak dekat kelihatan proporsi dan finishing {short_prod} dibuat presisi tanpa bagian mengganggu.",
-            "Proporsi rapi presisi",
-            "Nilai Pakai",
-            f"Cocok buat yang mengutamakan fungsi nyata dibandingkan sekadar tampilan luar saja.",
-            "Utamakan fungsi nyata",
-        ),
+    spec_first = spec_lines[0].lower().rstrip(".")
+    spec_last = spec_lines[-1].lower().rstrip(".")
+    pain_l = pain_points[0].lower().rstrip(".")
+    is_sensitive = tax_spec.is_sensitive
+    variant_pool = [
+        {
+            "pain": (f"Masalahnya, {pain_l}. Rutinitas harian jadi ribet.", "Sering ngalamin ini?"),
+            "detail": (f"Coba lihat dari dekat, {spec_first}.", "Detail aslinya begini"),
+            "solusi": (f"Jadi {short_prod} bantu bikin rutinitas lebih praktis karena {spec_last}.", "Lebih praktis tiap hari"),
+        },
+        {
+            "pain": (f"Aku juga sempat bingung karena {pain_l} waktu lagi buru-buru.", "Relate nggak?"),
+            "detail": (f"Yang aku cek pertama: {spec_first}.", "Cek detail sebelum beli"),
+            "solusi": (f"Di {short_prod}, {spec_last} sehingga pemakaian harian terasa ringkas.", "Ringkas buat harian"),
+        },
+        {
+            "pain": (f"Yang bikin kesel, {pain_l} padahal waktunya mepet.", "Bikin ribet tiap hari"),
+            "detail": (f"Detailnya jelas, {spec_first}, dan finishingnya rapi.", "Finishing rapi & jelas"),
+            "solusi": (f"Sekarang cukup pakai {short_prod}, langkahnya simpel dan gampang diulang tiap hari.", "Langkahnya simpel"),
+        },
     ]
-    role_a, vo_a, ost_a, role_b, vo_b, ost_b = body_templates_pool[recipe["variation_step"] % len(body_templates_pool)]
+    variant = variant_pool[recipe["variation_step"] % len(variant_pool)]
+    if is_sensitive:
+        ba_line = (f"Dulu rutinitasku banyak langkah, sekarang lebih ringkas dengan {short_prod}.", "Dulu ribet, sekarang ringkas")
+    else:
+        ba_line = (f"Dulu meja berantakan dan serba ribet, sekarang cukup {short_prod} jadi lebih rapi.", "Dulu ribet, sekarang rapi")
 
-    # Clip duration planning valid for selected FlowModelProfile
-    is_omni = flow_model == FlowModelProfile.OMNI_1_2
-    shots = recipe["shots"]
+    element_lines: dict[str, tuple[str, str]] = {
+        "hook": (primary_hook.verbal_hook_id, primary_hook.on_screen_text_id),
+        "pain": variant["pain"],
+        "detail": variant["detail"],
+        "solusi": variant["solusi"],
+        "before_after": ba_line,
+        "cta": (cta_vo, "Cek detail di keranjang"),
+    }
 
-    def _make_scene(idx: int, role: str, dur: int, action: str, vo: str, ost: str) -> FlowScene:
-        sh = shots[(idx - 1) % len(shots)]
-        valid_dur = dur if is_omni else (8 if idx == 1 else (6 if dur <= 6 else 8))
-        trimmed_vo = trim_vo_to_word_budget(vo, max_words_for_duration(valid_dur))
+    structure = resolve_scene_structure(scene_structure)
+    element_shots = recipe["element_shots"]
+
+    def _make_scene(idx: int, elems: tuple[str, ...]) -> FlowScene:
+        sh = element_shots[elems[0]]
+        dur = default_scene_duration(elems)
+        vo_raw = " ".join(element_lines[e][0] for e in elems)
+        # Keep whole sentences; the engine lengthens the scene (max 15 s) to fit the VO at 2.3 words/sec
+        trimmed_vo = trim_vo_to_word_budget(vo_raw, max_words_for_duration(15))
+        ost = element_lines[elems[0]][1]
         cam = sh["camera"][0].upper() + sh["camera"][1:]
-        vis_prompt = (
-            f"Seamless continuation from the previous frame, {sh['camera']}. {subject_clause}, {setting_desc}. {POSITIVE_CLEAN_FRAME_SUFFIX}"
-            if action == "Extend"
-            else f"{cam}. {subject_clause}, {setting_desc}. {POSITIVE_CLEAN_FRAME_SUFFIX}"
-        )
-        cont = (
-            "Klip pembuka dengan produk langsung terlihat di detik pertama."
-            if idx == 1
-            else "Pause klip sebelumnya di frame terakhir -> klik Save frame -> jadikan Start frame di Scenebuilder."
-        )
         return FlowScene(
             scene_number=idx,
-            role=role,
-            flow_model=flow_model,
-            flow_action=action,
+            role=scene_role_label(elems, is_sensitive),
+            elements=list(elems),
+            flow_action="New Scene",
             shot_id=sh["id"],
             action_risk_level=sh.get("risk_level", "low"),
-            duration_sec=valid_dur,
-            continuity_note=cont,
+            duration_sec=dur,
+            continuity_note="Generate terpisah dengan ingredient yang sama, lalu susun berurutan di CapCut.",
             keyframe_image_prompt_en=f"Photorealistic 9:16 keyframe. {subject_clause}, {setting_desc}. {POSITIVE_CLEAN_FRAME_SUFFIX}",
-            flow_prompt_en=vis_prompt,
+            flow_prompt_en=f"{cam}. {subject_clause}, {setting_desc}. {POSITIVE_CLEAN_FRAME_SUFFIX}",
             vo_script_id=trimmed_vo,
             on_screen_text_id=" ".join(ost.split()[:6]),
         )
 
-    if scene_count >= 7:
-        scenes = [
-            _make_scene(1, "Hook", 4 if is_omni else 8, "New Scene", primary_hook.verbal_hook_id, primary_hook.on_screen_text_id),
-            _make_scene(2, "Kriteria Memilih", 5 if is_omni else 6, "Save frame -> Start frame", vo_a, ost_a),
-            _make_scene(3, "Bedah Spek", 6 if is_omni else 6, "Save frame -> Start frame", vo_b, ost_b),
-            _make_scene(4, "Demo", 6 if is_omni else 6, "Save frame -> Start frame", f"Teksturnya ringan dan gampang diaplikasikan sesuai petunjuk pemakaian harian.", "Mudah dipakai rutin"),
-            _make_scene(5, "Objection Killer", 6 if is_omni else 6, "Save frame -> Start frame", f"Nyaman dipadukan dengan langkah rutinitas lain tanpa terasa mengganggu.", "Nyaman dipadukan"),
-            _make_scene(6, "Situasi Rutinitas", 5 if is_omni else 6, "Save frame -> Start frame", f"Praktis disimpan di meja maupun dibawa beraktivitas seharian.", "Praktis dibawa harian"),
-            _make_scene(7, "CTA", 5 if is_omni else 6, "Save frame -> Start frame", cta_vo, "Cek spek di komentar"),
-        ]
-    elif scene_count == 5:
-        scenes = [
-            _make_scene(1, "Hook", 4 if is_omni else 8, "New Scene", primary_hook.verbal_hook_id, primary_hook.on_screen_text_id),
-            _make_scene(2, "Kriteria Memilih", 5 if is_omni else 6, "Save frame -> Start frame", vo_a, ost_a),
-            _make_scene(3, "Solusi & Bedah Fitur", 7 if is_omni else 8, "Save frame -> Start frame", vo_b, ost_b),
-            _make_scene(4, "Objection Killer", 5 if is_omni else 6, "Save frame -> Start frame", f"Dipakai rutin pagi atau sore tetap praktis dan rapi.", "Praktis tiap hari"),
-            _make_scene(5, "CTA", 4 if is_omni else 6, "Save frame -> Start frame", cta_vo, "Detail ada di komentar"),
-        ]
-    else:
-        # 3-scene compact (~30-33 total words so 15s Omni single-clip stays <= 2.3 words/sec!)
-        s1_vo = trim_vo_to_word_budget(primary_hook.verbal_hook_id, 10)
-        s2_vo = trim_vo_to_word_budget(vo_b, 12)
-        s3_vo = trim_vo_to_word_budget(cta_vo, 11)
-        scenes = [
-            _make_scene(1, "Hook", 5 if is_omni else 8, "New Scene", s1_vo, primary_hook.on_screen_text_id),
-            _make_scene(2, role_b, 5 if is_omni else 6, "Save frame -> Start frame", s2_vo, ost_b),
-            _make_scene(3, "CTA", 5 if is_omni else 6, "Save frame -> Start frame", s3_vo, "Cek detail di bawah"),
-        ]
+    scenes = [_make_scene(i, elems) for i, elems in enumerate(structure.scenes, start=1)]
 
     full_vo = " ".join(s.vo_script_id for s in scenes)
     bullet_specs = "\n".join(f"• {s}" for s in spec_lines)
@@ -641,12 +606,12 @@ def build_offline_demo_blueprint(
     return BlueprintResponse(
         strategy_summary_id=(
             f"Tujuan: {video_goal.value} · Format: {fmt_spec.label_id} · Kategori: {tax_spec.label_id}\n"
-            f"Model Flow: {flow_model.value} · Strategi Suara: {audio_strategy.value}\n"
+            f"Strategi Suara: {audio_strategy.value}\n"
             f"Lokasi: {recipe['setting_id_label']} · Outfit: {recipe['outfit_id']}"
         ),
         video_goal=video_goal,
         ugc_format=chosen_format,
-        flow_model=flow_model,
+        scene_structure=resolve_scene_structure(scene_structure).key,
         audio_strategy=audio_strategy,
         product_analysis=ProductAnalysis(
             product_name=prod_name,
@@ -704,7 +669,7 @@ def build_offline_demo_regenerated_hook(
     blueprint: BlueprintResponse,
     variation_index: int = 1,
 ) -> RegeneratedHookPayload:
-    """Return a distinct, model-valid Scene 1 Hook + 3 fresh HookVariants for Offline Demo Mode."""
+    """Return a distinct opening Hook scene (same elements & length) + 3 fresh HookVariants for Offline Demo Mode."""
     tax_spec = classify_product_taxonomy(
         blueprint.product_analysis.product_name,
         blueprint.product_analysis.category,
@@ -718,11 +683,12 @@ def build_offline_demo_regenerated_hook(
         variation_seed=variation_index + 2,
     )
     chosen = hook_vars[variation_index % len(hook_vars)]
-    target_dur = 8 if blueprint.flow_model != FlowModelProfile.OMNI_1_2 else 5
+    first = blueprint.scenes[0]
+    target_dur = max(3, min(15, first.duration_sec))
     new_s1 = FlowScene(
         scene_number=1,
-        role="Hook",
-        flow_model=blueprint.flow_model,
+        role=first.role,
+        elements=list(first.elements) or ["hook"],
         flow_action="New Scene",
         duration_sec=target_dur,
         continuity_note=chosen.visual_hook_0_1s,
@@ -730,7 +696,14 @@ def build_offline_demo_regenerated_hook(
             f"Slow lateral tracking shot on 9:16 vertical frame. Use @ProductAuthority in warm daylight. "
             f"{POSITIVE_CLEAN_FRAME_SUFFIX}"
         ),
-        vo_script_id=trim_vo_to_word_budget(chosen.verbal_hook_id, max_words_for_duration(target_dur)),
+        vo_script_id=trim_vo_to_word_budget(
+            " ".join(
+                [chosen.verbal_hook_id]
+                # Blended opening scene (e.g. Hook + Pain Point): keep the non-hook sentences of the old scene
+                + (re.split(r"(?<=[.!?])\s+", first.vo_script_id.strip())[1:] if len(first.elements) > 1 else [])
+            ),
+            max_words_for_duration(target_dur),
+        ),
         on_screen_text_id=chosen.on_screen_text_id,
     )
     return RegeneratedHookPayload(
@@ -738,5 +711,5 @@ def build_offline_demo_regenerated_hook(
         hook_type=chosen.hook_type,
         hook_variants=hook_vars,
         scene_1=new_s1,
-        scene_2_continuity_note="Pause Klip 1 di frame terakhir -> Save frame -> jadikan Start frame Klip 2 di Scenebuilder.",
+        scene_2_continuity_note="Generate terpisah dengan ingredient yang sama, lalu susun berurutan di CapCut.",
     )

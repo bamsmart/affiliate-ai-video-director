@@ -1,4 +1,4 @@
-"""Core Director Engine: Flow Model Profiles (Omni 1.2 & Veo 3.1), 15-Category Blocking, Audio Strategy, & Variation (T01, T03, T06, T07, T09, T12-T16, T19)."""
+"""Core Director Engine: per-scene Google Flow prompts (Hook, Pain, Detail, Solusi, Before-After, CTA; each <=15 s), 15-Category Blocking, Audio Strategy, & Variation."""
 
 from __future__ import annotations
 
@@ -10,7 +10,6 @@ from src.knowledge_enricher import reconcile_blueprint_claim_ledger
 from src.schemas import (
     AudioStrategy,
     BlueprintResponse,
-    FlowModelProfile,
     FlowScene,
     PlatformMode,
     PromoData,
@@ -23,17 +22,26 @@ from src.schemas import (
 from src.taxonomy_and_formats import (
     FORMAT_CATALOG,
     POSITIVE_CLEAN_FRAME_SUFFIX,
+    SCENE_ELEMENT_ORDER,
+    SCENE_ELEMENTS,
     WORDS_PER_SEC_TARGET,
     CategorySpec,
+    SceneStructureSpec,
     build_hybrid_real_clips,
     build_three_hook_variants,
+    calibrate_scene_duration,
     classify_product_taxonomy,
+    default_scene_duration,
+    load_shot_library,
     max_words_for_duration,
+    normalize_scene_elements,
+    resolve_scene_structure,
     rewrite_negative_to_positive_prompt,
+    scene_role_label,
     select_data_backed_cta,
     select_variation_recipe,
+    structure_for_scene_count,
     trim_vo_to_word_budget,
-    validate_and_calibrate_flow_duration,
 )
 
 MAX_CORE_PROMPT_WORDS = 36
@@ -95,6 +103,24 @@ _BRACKET_PREFIX_RE = re.compile(
     r"\[\s*(?:Visual Bible|STRICT PRODUCT LOCK[^:\]]*|INDONESIAN AVATAR LOCK|SUBJECT LOCK)\s*:?\s*",
     re.IGNORECASE,
 )
+
+
+_MODEL_NAME_PATTERNS: list[re.Pattern[str]] = [
+    re.compile(r"\b(?:gemini\s+)?omni(?:\s+flash)?(?:\s+\d+(?:\.\d+)?)?\b", re.IGNORECASE),
+    re.compile(r"\bveo[\s_-]*\d+(?:[._]\d+)?(?:[\s_-]*(?:fast|quality|lite))?\b", re.IGNORECASE),
+    re.compile(r"\bnano\s+banana(?:\s+pro)?\b", re.IGNORECASE),
+    re.compile(r"\bomni_\d+_\d+\b", re.IGNORECASE),
+]
+
+
+def scrub_model_mentions(text: str) -> str:
+    """Replace video/image model names with the neutral 'Google Flow' so outputs never depend on a model choice."""
+    out = text or ""
+    for pat in _MODEL_NAME_PATTERNS:
+        out = pat.sub("Google Flow", out)
+    out = re.sub(r"(?:Google\s+Flow)(?:\s*(?:/|,|&|dan|atau)?\s*Google\s+Flow)+", "Google Flow", out)
+    out = re.sub(r"\b(?:di\s+)?Google\s+Flow\s+\(Google\s+Flow\)", "Google Flow", out)
+    return out
 
 
 def count_words(text: str) -> int:
@@ -367,7 +393,7 @@ def _normalize_storyboard_grid_prompt(
     avatar_lock_en: str,
     visual_bible_en: str,
 ) -> str:
-    """Enforce clean Nano Banana Contact Sheet Grid prompt tagging @ProductAuthority (& @me)."""
+    """Enforce clean Contact Sheet Grid image prompt tagging @ProductAuthority (& @me)."""
     sanitized = sanitize_product_deformation_terms(raw_prompt)
     core_body = _strip_existing_suffix_and_audio(sanitized)
     if not is_faceless:
@@ -392,12 +418,18 @@ def _normalize_keyframe_image_prompt(
     avatar_lock_en: str,
     visual_bible_en: str,
 ) -> str:
-    """Enforce concise 9:16 Nano Banana keyframe prompt anchored to @ProductAuthority."""
+    """Enforce concise 9:16 keyframe image prompt anchored to @ProductAuthority."""
     light_cue = _extract_lighting_cue(flow_prompt_en, visual_bible_en)
     avatar_part = f" with {avatar_lock_en}"
     role_low = (role or "").lower()
     flow_low = (flow_prompt_en or "").lower()
 
+    if "before" in role_low or "sebelum" in role_low:
+        return (
+            "Two 9:16 keyframes of the same spot. First: a cluttered plain unbranded setup. "
+            f"Last: the same spot neat with @ProductAuthority{avatar_part}, {light_cue}. "
+            f"{POSITIVE_CLEAN_FRAME_SUFFIX}"
+        )
     if scene_idx == 1:
         lead = "Photorealistic 9:16 Master Frame still"
     elif "macro" in flow_low or "spek" in role_low or "detail" in role_low:
@@ -413,32 +445,81 @@ def _normalize_keyframe_image_prompt(
 def _normalize_flow_action(
     raw_action: str,
     scene_idx: int,
-    prompt_en: str,
-    flow_model: FlowModelProfile,
+    elements: list[str] | None = None,
     risk_level: str = "low",
     is_hybrid_real: bool = False,
 ) -> str:
-    """Normalize Flow Scenebuilder step — NEVER emit obsolete 'Jump to' (T01)."""
-    if is_hybrid_real and scene_idx in (1, 2):
+    """Pick how a scene is made in Google Flow. Every scene is its own generation (<=15 s), never 'Jump to'."""
+    elems = elements or []
+    if is_hybrid_real and ("hook" in elems or "solusi" in elems):
         return "Real Phone Clip"
     if scene_idx == 1:
         return "New Scene"
-
     if risk_level == "high":
         return "Real Phone Clip"
-    if risk_level == "medium" and flow_model != FlowModelProfile.OMNI_1_2:
+    if risk_level == "medium":
         return "First + Last Frame"
 
     low = (raw_action or "").strip().lower()
     if "real phone" in low:
         return "Real Phone Clip"
-    if "first" in low and "last" in low and flow_model != FlowModelProfile.OMNI_1_2:
+    if "first" in low and "last" in low:
         return "First + Last Frame"
-    if low == "extend" and flow_model != FlowModelProfile.OMNI_1_2:
-        return "Extend"
+    if "save frame" in low or "start frame" in low:
+        return "Save frame -> Start frame"
+    # Default: a separate generation with the same ingredients, assembled in CapCut.
+    return "New Scene"
 
-    # Default multi-clip chaining in Google Flow Scenebuilder (replaces Jump to)
-    return "Save frame -> Start frame"
+
+def build_scene_continuity_note(flow_action: str, scene_idx: int, uses_avatar: bool = False) -> str:
+    """Indonesian how-to for making this scene in Google Flow, independent of any model."""
+    ing = "@ProductAuthority" + (" + @me" if uses_avatar else "")
+    if flow_action == "Real Phone Clip":
+        return "Rekam langsung dengan kamera HP (9:16) di cahaya jendela alami sebagai bukti otentik, lalu susun di CapCut."
+    if flow_action == "First + Last Frame":
+        return (
+            "Buat 2 gambar keyframe (awal & akhir) dari prompt keyframe di mode Gambar, "
+            "lalu pakai Frames First + Last agar perubahan kondisi terkunci rapi."
+        )
+    if flow_action == "Save frame -> Start frame":
+        return f"Pause Scene {scene_idx - 1} di frame terakhir -> Save frame -> jadikan Start frame scene ini (ingredient tetap {ing})."
+    if scene_idx == 1:
+        return f"Scene pembuka: generate terpisah dengan ingredient {ing}; produk terlihat di detik pertama."
+    return f"Generate terpisah dengan ingredient yang sama ({ing}) supaya produk & talent konsisten, lalu susun berurutan di CapCut."
+
+
+def build_scene_flow_steps(
+    flow_action: str,
+    duration_sec: int,
+    uses_avatar: bool = False,
+    scene_idx: int = 1,
+) -> list[str]:
+    """Ready-to-follow Google Flow steps for one scene (no model choice involved)."""
+    ing = "`@ProductAuthority`" + (" + `@me`" if uses_avatar else "")
+    dur = f"{duration_sec} detik (atau durasi terdekat yang tersedia, maks 15 detik)"
+    if flow_action == "Real Phone Clip":
+        return [
+            f"Rekam dengan HP rasio 9:16 selama ±{duration_sec} detik sesuai arahan visual.",
+            "Ucapkan VO dengan suara asli (atau isi VO saat editing di CapCut).",
+            "Prompt di bawah opsional: pakai sebagai cutaway AI bila belum bisa merekam.",
+        ]
+    if flow_action == "First + Last Frame":
+        return [
+            "Mode Gambar: generate keyframe awal & akhir dari prompt keyframe scene ini.",
+            f"Mode Video -> Frames (First + Last) -> rasio 9:16 -> durasi {dur}.",
+            "Tempel prompt di bawah -> Generate (draft dulu, pilih yang bentuk produknya paling akurat).",
+        ]
+    if flow_action == "Save frame -> Start frame":
+        return [
+            f"Buka Scene {scene_idx - 1}, pause di frame terakhir -> Save frame -> jadikan Start frame.",
+            f"Rasio 9:16 -> durasi {dur} -> ingredient tetap {ing}.",
+            "Tempel prompt di bawah -> Generate.",
+        ]
+    return [
+        f"Scene baru di Google Flow -> rasio 9:16 -> durasi {dur}.",
+        f"Pasang ingredient yang sama di setiap scene: {ing}.",
+        "Tempel prompt di bawah -> Generate (draft dulu, pilih yang bentuk produknya paling akurat).",
+    ]
 
 
 _INDONESIAN_ABBREV_MAP: list[tuple[re.Pattern[str], str]] = [
@@ -461,6 +542,8 @@ _INDONESIAN_ABBREV_MAP: list[tuple[re.Pattern[str], str]] = [
 def normalize_indonesian_speech_orthography(text: str) -> str:
     """Expand chat abbreviations & attached units into clear spoken Indonesian and strip brackets/quotes."""
     out = re.sub(r'["\[\]]+', "", text or "")
+    # Flow reference tags belong in the visual prompt, never in spoken VO
+    out = re.sub(r"\s*\(?@[A-Za-z0-9_]+\)?", "", out)
     for pattern, full_word in _INDONESIAN_ABBREV_MAP:
         out = pattern.sub(full_word, out)
     out = re.sub(r"(\d+)\s*%", r"\1 persen", out)
@@ -613,6 +696,102 @@ def _build_category_safe_subject_action_en(
     return f"{avatar_lock_en} presents @ProductAuthority and {motion} while speaking naturally to camera"
 
 
+def _strip_product_tag(motion: str) -> str:
+    return re.sub(r"\s+", " ", (motion or "").replace("@ProductAuthority", "the product")).strip()
+
+
+def _build_element_action_en(
+    element: str,
+    taxonomy_spec: CategorySpec,
+    avatar_lock_en: str,
+    is_faceless: bool,
+    shot_motion_cue: str = "",
+) -> str:
+    """Subject + single action for one story element (Hook, Pain, Detail, Solusi, Before-After, CTA)."""
+    tid = taxonomy_spec.taxonomy_id
+    kid_safe = tid in ("mainan", "bayi")
+    hands = "adult Indonesian hands only" if kid_safe else "natural adult Indonesian hands"
+    zero_kids = ", zero children in frame" if kid_safe else ""
+
+    if element == "hook":
+        motion = shot_motion_cue or "brings @ProductAuthority into immediate foreground focus within the first second"
+        if "@ProductAuthority" not in motion:
+            motion = f"{motion} with @ProductAuthority clearly visible"
+        if is_faceless:
+            return f"{hands} {motion}, product fully visible by the first second{zero_kids}"
+        return f"{avatar_lock_en} {motion} and speaks straight to camera, product fully visible by the first second"
+
+    if element == "pain":
+        if is_faceless:
+            return (
+                f"{hands} push aside several loose plain unbranded items on a cluttered table in a mildly frustrated way, "
+                f"with @ProductAuthority resting quietly at the edge of the frame{zero_kids}"
+            )
+        motion = _strip_product_tag(shot_motion_cue) or "pauses beside a cluttered unbranded everyday setup with a light relatable sigh"
+        return f"{avatar_lock_en} {motion}, with @ProductAuthority resting quietly at the edge of the frame"
+
+    if element == "before_after":
+        motion = shot_motion_cue or (
+            "the same spot shifts from a cluttered unbranded setup in the first half "
+            "to a neat practical arrangement centered on @ProductAuthority in the second half"
+        )
+        if "@ProductAuthority" not in motion:
+            motion = f"{motion} with @ProductAuthority"
+        if is_faceless or taxonomy_spec.is_sensitive:
+            # Situation contrast framed on hands & tabletop: never a face, skin, or body result
+            return f"a single continuous clip where {motion}, framed on {hands} and the tabletop only{zero_kids}"
+        return f"a single continuous clip where {motion}, while {avatar_lock_en} appears calm and relieved in the second half"
+
+    if element == "cta":
+        motion = shot_motion_cue or "sets @ProductAuthority upright in crisp center focus for a clean one-second hero hold"
+        if "@ProductAuthority" not in motion:
+            motion = f"{motion} beside @ProductAuthority"
+        if is_faceless:
+            return f"{hands} {motion}, ending on a steady hero hold of @ProductAuthority{zero_kids}"
+        return f"{avatar_lock_en} {motion} and gives a friendly closing line to camera"
+
+    # detail / solusi reuse category-safe product handling (fabric drape, seating, adult hands for kids...)
+    base = _build_category_safe_subject_action_en(
+        taxonomy_spec=taxonomy_spec,
+        avatar_lock_en=avatar_lock_en,
+        is_faceless=is_faceless,
+        shot_motion_cue=shot_motion_cue,
+        role=element,
+    )
+    if element == "solusi":
+        return f"{base}, showing how it fits smoothly into a practical everyday routine"
+    return base
+
+
+def compose_element_actions_en(
+    elements: list[str],
+    duration_sec: int,
+    taxonomy_spec: CategorySpec,
+    avatar_lock_en: str,
+    is_faceless: bool,
+    element_motion_cues: dict[str, str] | None = None,
+) -> str:
+    """Join element actions; blended scenes get explicit second ranges so every element lands on screen."""
+    cues = element_motion_cues or {}
+    elems = [e for e in elements if e in SCENE_ELEMENTS] or ["detail"]
+    actions = [
+        _build_element_action_en(e, taxonomy_spec, avatar_lock_en, is_faceless, cues.get(e, ""))
+        for e in elems
+    ]
+    if len(actions) == 1:
+        return actions[0]
+    weights = [SCENE_ELEMENTS[e].default_sec for e in elems]
+    total_w = float(sum(weights))
+    parts: list[str] = []
+    start = 0
+    for i, (act, w) in enumerate(zip(actions, weights)):
+        end = duration_sec if i == len(actions) - 1 else max(start + 1, int(round(start + duration_sec * w / total_w)))
+        lead = act if i == 0 else f"then {act[0].lower()}{act[1:]}"
+        parts.append(f"{lead} ({start}-{end}s)")
+        start = end
+    return ", ".join(parts)
+
+
 def _build_audio_sentence_en(
     vo_script_id: str,
     audio_strategy: AudioStrategy,
@@ -649,7 +828,7 @@ def _build_audio_sentence_en(
             f"{clean_vo} Isolated dialogue with {ambience_cue} only."
         )
 
-    # VEO_LIPSYNC default `says:` format per Google official prompt guide
+    # FLOW_DIALOGUE default `says:` format per Google official prompt guide
     return (
         f"Audio: {speaker[0].upper()}{speaker[1:]} says in natural casual Indonesian: "
         f"{clean_vo} Isolated dialogue with {ambience_cue} only."
@@ -668,12 +847,14 @@ def compose_talking_voice_flow_prompt(
     duration_sec: int | None = None,
     product_name: str = "",
     category: str = "",
-    audio_strategy: AudioStrategy = AudioStrategy.VEO_LIPSYNC,
+    audio_strategy: AudioStrategy = AudioStrategy.FLOW_DIALOGUE,
     profile: TalentSavedProfile | None = None,
     flow_action: str = "New Scene",
     shot_spec: dict[str, Any] | None = None,
     recipe_setting_en: str = "",
     recipe_light_en: str = "",
+    elements: list[str] | None = None,
+    element_motion_cues: dict[str, str] | None = None,
 ) -> str:
     """Build Google Flow prompt in official order (Subject+Action -> Setting -> Camera -> Light -> Audio: -> Positive Clean Frame)."""
     tax_spec = classify_product_taxonomy(product_name, category)
@@ -691,15 +872,29 @@ def compose_talking_voice_flow_prompt(
         setting_id,
         recipe_setting_en=recipe_setting_en,
     )
+    if _OUTDOOR_ENV_PATTERN.search(setting_cue) and "indoor" in light_cue.lower():
+        light_cue = re.sub(r"\s*\bindoor\b", "", light_cue, flags=re.IGNORECASE).strip()
     dur_clause = f"Continuous {duration_sec}-second " if duration_sec else ""
     motion_cue = (shot_spec or {}).get("motion_cue", "")
-    action_en = _build_category_safe_subject_action_en(
-        taxonomy_spec=tax_spec,
-        avatar_lock_en=avatar_lock_en,
-        is_faceless=is_faceless,
-        shot_motion_cue=motion_cue,
-        role=scene_role,
-    )
+    if elements:
+        cues = dict(element_motion_cues or {})
+        cues.setdefault(elements[0], motion_cue)
+        action_en = compose_element_actions_en(
+            elements=elements,
+            duration_sec=int(duration_sec or default_scene_duration(elements)),
+            taxonomy_spec=tax_spec,
+            avatar_lock_en=avatar_lock_en,
+            is_faceless=is_faceless,
+            element_motion_cues=cues,
+        )
+    else:
+        action_en = _build_category_safe_subject_action_en(
+            taxonomy_spec=tax_spec,
+            avatar_lock_en=avatar_lock_en,
+            is_faceless=is_faceless,
+            shot_motion_cue=motion_cue,
+            role=scene_role,
+        )
     audio_line = _build_audio_sentence_en(
         vo_script_id=vo_script_id,
         audio_strategy=audio_strategy,
@@ -718,150 +913,14 @@ def compose_talking_voice_flow_prompt(
     return rewrite_negative_to_positive_prompt(sanitize_product_deformation_terms(prompt))
 
 
-def compose_full_15s_flow_prompt(
-    bp: BlueprintResponse,
-    profile: TalentSavedProfile | None = None,
-    include_voice: bool = True,
-    override_vo_id: str | None = None,
-    target_duration_sec: int = 15,
-    audio_strategy: AudioStrategy | None = None,
-) -> str:
-    """Build single-take Omni Flash 1.2 prompt (10–15s) or Clip A Veo 3.1 prompt (capped at 8s) (T01, T07, T19)."""
-    effective_model = bp.flow_model
-    # T01: Never ask Veo 3.1 for >8s! Only Omni 1.2 supports 10-15s single-clip generation.
-    if effective_model != FlowModelProfile.OMNI_1_2:
-        clip_sec = 8
-    else:
-        clip_sec = max(8, min(15, int(target_duration_sec)))
-
-    effective_audio = (
-        audio_strategy
-        if audio_strategy is not None
-        else (
-            bp.audio_strategy
-            if include_voice
-            else AudioStrategy.REAL_VOICE
-        )
-    )
-    if not include_voice:
-        effective_audio = AudioStrategy.REAL_VOICE
-
-    effective_faceless = profile.is_faceless if profile is not None else False
-    tax_spec = classify_product_taxonomy(
-        bp.product_analysis.product_name,
-        bp.product_analysis.category,
-    )
-    avatar_lock = build_avatar_identity_lock_en(
-        profile=profile,
-        is_faceless=effective_faceless,
-        taxonomy_id=tax_spec.taxonomy_id,
-    )
-
-    vo_sources = (
-        [override_vo_id.strip()]
-        if (override_vo_id is not None and override_vo_id.strip())
-        else (
-            [bp.scenes[0].vo_script_id]
-            if effective_model != FlowModelProfile.OMNI_1_2
-            else [s.vo_script_id for s in bp.scenes[:3]]
-        )
-    )
-    deduped_vo = _dedupe_vo_sentences(vo_sources)
-    word_cap = max_words_for_duration(clip_sec)
-    clean_vo = trim_vo_to_word_budget(
-        normalize_indonesian_speech_orthography(deduped_vo),
-        max_words=word_cap,
-    )
-
-    flow_0 = bp.scenes[0].flow_prompt_en
-    bible = bp.flow_setup.locked_visual_bible_en
-    setting_id = bp.product_analysis.recommended_setting_id
-    ambience_cue = _extract_audio_ambience_cue(flow_0, bible, setting_id)
-    setting_cue = _extract_setting_cue(flow_0, bible, setting_id)
-    cam_cue = _extract_camera_directive(flow_0, "New Scene")
-    light_cue = _extract_lighting_cue(flow_0, bible)
-    framing_shot = tax_spec.default_framing
-
-    # Category-accurate progressive blocking WITHOUT banned 'before-and-after relief'
-    end_shot_cue = "holding @ProductAuthority steady in crisp center focus for the final second"
-    if bp.scenes and bp.scenes[-1].shot_id:
-        from src.taxonomy_and_formats import load_shot_library
-
-        for sh in load_shot_library().get("shots", []):
-            if sh["id"] == bp.scenes[-1].shot_id:
-                end_shot_cue = sh["motion_cue"].replace("@ProductAuthority", "it")
-                break
-
-    if tax_spec.taxonomy_id in ("mainan", "bayi"):
-        subj_block = (
-            "adult Indonesian hands only bring @ProductAuthority into immediate focus in the first second (0-3s), "
-            "demonstrate smooth edges and build details on a clean table (3-9s), "
-            f"and finish by {end_shot_cue}, zero children in frame"
-        )
-    elif tax_spec.taxonomy_id == "pakaian":
-        if effective_faceless:
-            subj_block = (
-                "natural adult Indonesian hands bring @ProductAuthority into focus in the first second (0-3s), "
-                "lift the fabric edge gently to show cotton drape and neat collar stitching (3-9s), "
-                f"and finish by {end_shot_cue}"
-            )
-        else:
-            subj_block = (
-                f"{avatar_lock} brings @ProductAuthority into immediate view in the first second (0-3s), "
-                "lifts the fabric edge gently to show natural cotton drape and neat stitching while speaking to camera (3-9s), "
-                f"and finishes warmly while {end_shot_cue}"
-            )
-    elif tax_spec.taxonomy_id == "outdoor" and "kursi" in bp.product_analysis.product_name.lower():
-        if effective_faceless:
-            subj_block = (
-                "@ProductAuthority appears in immediate hero focus in the first second (0-3s), "
-                "angled cleanly to highlight its backrest and grounded frame (3-9s), "
-                "and rests steadily in open-air daylight"
-            )
-        else:
-            subj_block = (
-                f"{avatar_lock} sits comfortably on @ProductAuthority with product visible in the first second (0-3s), "
-                "pats the sturdy side armrest calmly while explaining key criteria to camera (3-9s), "
-                f"and finishes with a warm nod while {end_shot_cue}"
-            )
-    elif effective_faceless:
-        subj_block = (
-            f"@ProductAuthority enters immediate foreground focus in the first second (0-3s), "
-            f"rotates gently to reveal authentic details and proportions (3-9s), "
-            f"and settles cleanly into hero framing"
-        )
-    else:
-        subj_block = (
-            f"{avatar_lock} presents @ProductAuthority clearly in the first second facing camera (0-3s), "
-            f"{tax_spec.low_risk_action_en.replace('@ProductAuthority', 'it')} while speaking naturally (3-9s), "
-            f"and finishes with a genuine closing nod while {end_shot_cue}"
-        )
-
-    audio_line = _build_audio_sentence_en(
-        vo_script_id=clean_vo,
-        audio_strategy=effective_audio,
-        is_faceless=effective_faceless,
-        profile=profile,
-        ambience_cue=ambience_cue,
-        flow_action="New Scene",
-    )
-
-    raw = (
-        f"Featuring {subj_block}, set in {setting_cue}. "
-        f"Continuous {clip_sec}-second 9:16 vertical {framing_shot} with smooth continuous single-take pacing, "
-        f"{cam_cue[0].lower()}{cam_cue[1:]}. {light_cue[0].upper()}{light_cue[1:]}, photorealistic UGC smartphone style. "
-        f"{audio_line} {POSITIVE_CLEAN_FRAME_SUFFIX}"
-    )
-    return rewrite_negative_to_positive_prompt(sanitize_product_deformation_terms(raw))
-
-
-def compose_ultimate_beat_prompts(
+def compose_scene_prompts(
     bp: BlueprintResponse,
     profile: TalentSavedProfile | None = None,
     include_voice: bool = True,
 ) -> list[dict[str, Any]]:
-    """Return per-clip Google Flow prompts calibrated strictly to the chosen Flow model & AudioStrategy."""
+    """Return one ready-to-paste Google Flow prompt per scene (each its own generation, <=15 s)."""
     effective_faceless = profile.is_faceless if profile is not None else False
+    uses_avatar = not effective_faceless
     tax_spec = classify_product_taxonomy(bp.product_analysis.product_name, bp.product_analysis.category)
     avatar_lock = build_avatar_identity_lock_en(
         profile=profile,
@@ -871,125 +930,108 @@ def compose_ultimate_beat_prompts(
     effective_audio = bp.audio_strategy if include_voice else AudioStrategy.REAL_VOICE
     bible = bp.flow_setup.locked_visual_bible_en
     setting_id = bp.product_analysis.recommended_setting_id
-    beats: list[dict[str, Any]] = []
-
-    from src.taxonomy_and_formats import load_shot_library
-
     shot_map = {s["id"]: s for s in load_shot_library().get("shots", [])}
 
+    out: list[dict[str, Any]] = []
     for sc in bp.scenes:
-        uses_ing = sc.scene_number == 1 and sc.flow_model != FlowModelProfile.OMNI_1_2
-        dur = validate_and_calibrate_flow_duration(
-            vo_word_count=count_words(sc.vo_script_id),
-            requested_duration_sec=sc.duration_sec,
-            flow_model=sc.flow_model,
-            uses_ingredients=uses_ing,
+        dur = calibrate_scene_duration(count_words(sc.vo_script_id), sc.duration_sec)
+        prompt_en = (
+            sc.flow_voice_prompt_en
+            if (include_voice and sc.flow_voice_prompt_en)
+            else compose_talking_voice_flow_prompt(
+                minimal_prompt=sc.flow_prompt_en,
+                vo_script_id=sc.vo_script_id,
+                avatar_lock_en=avatar_lock,
+                is_faceless=effective_faceless,
+                visual_bible_en=bible,
+                framing_shot=tax_spec.default_framing,
+                setting_id=setting_id,
+                scene_role=sc.role,
+                duration_sec=dur,
+                product_name=bp.product_analysis.product_name,
+                category=bp.product_analysis.category,
+                audio_strategy=effective_audio,
+                profile=profile,
+                flow_action=sc.flow_action,
+                shot_spec=shot_map.get(sc.shot_id),
+                elements=sc.elements or None,
+            )
         )
-        shot_spec = shot_map.get(sc.shot_id)
-        prompt_en = compose_talking_voice_flow_prompt(
-            minimal_prompt=sc.flow_prompt_en,
-            vo_script_id=sc.vo_script_id,
-            avatar_lock_en=avatar_lock,
-            is_faceless=effective_faceless,
-            visual_bible_en=bible,
-            framing_shot=tax_spec.default_framing,
-            setting_id=setting_id,
-            scene_role=sc.role,
-            duration_sec=dur,
-            product_name=bp.product_analysis.product_name,
-            category=bp.product_analysis.category,
-            audio_strategy=effective_audio,
-            profile=profile,
-            flow_action=sc.flow_action,
-            shot_spec=shot_spec,
-        )
-        beats.append(
+        out.append(
             {
                 "scene_number": sc.scene_number,
                 "role": sc.role,
-                "flow_model": sc.flow_model.value,
+                "elements": list(sc.elements),
                 "duration_sec": dur,
                 "flow_action": sc.flow_action,
+                "flow_steps_id": build_scene_flow_steps(sc.flow_action, dur, uses_avatar, sc.scene_number),
                 "shot_id": sc.shot_id,
                 "action_risk_level": sc.action_risk_level,
                 "continuity_note": sc.continuity_note,
                 "vo_script_id": sc.vo_script_id,
+                "vo_word_count": count_words(sc.vo_script_id),
                 "on_screen_text_id": sc.on_screen_text_id,
                 "prompt_en": prompt_en,
+                "keyframe_image_prompt_en": sc.keyframe_image_prompt_en,
             }
         )
-    return beats
+    return out
+
+
+def format_all_scene_prompts_text(scene_prompts: list[dict[str, Any]]) -> str:
+    """Plain-text bundle of every scene prompt, for one-click copy."""
+    blocks = []
+    for sp in scene_prompts:
+        blocks.append(
+            f"=== SCENE {sp['scene_number']} · {sp['role']} · {sp['duration_sec']} detik · {sp['flow_action']} ===\n"
+            f"{sp['prompt_en']}\n"
+            f"VO ({sp['vo_word_count']} kata): {sp['vo_script_id']}\n"
+            f"Teks layar: {sp['on_screen_text_id']}"
+        )
+    return "\n\n".join(blocks)
 
 
 def audit_commercial_story_pillars(bp: BlueprintResponse) -> dict[str, bool]:
-    """Verify generated VO covers Hook/Attention, Buying Criteria/Need, Feature->Benefit->Proof, and CTA."""
+    """Verify the plan covers all six story elements: Hook, Pain, Detail, Solusi, Before-After, CTA."""
+    covered = {e for s in bp.scenes for e in s.elements}
     text = (
         " ".join(s.vo_script_id for s in bp.scenes)
         + " "
         + (bp.capcut_finishing.full_vo_script_id or "")
     ).lower()
-
-    criteria_or_pain_words = (
-        "cek",
-        "sebelum beli",
-        "kriteria",
-        "penting",
-        "perhatiin",
-        "alasan",
-        "sering",
-        "kesel",
-        "capek",
-        "pegal",
-        "ribet",
-        "lengket",
-        "menggumpal",
-        "gerah",
-        "butuh",
-        "cari",
-        "pov",
-        "katanya",
-        "nanya",
-    )
-    solution_usp_words = (
-        "bantu",
-        "nyaman",
-        "ringan",
-        "kokoh",
-        "rapi",
-        "praktis",
-        "meresap",
-        "stabil",
-        "halus",
-        "adem",
-        "muat",
-        "rapat",
-        "fungsional",
-        "memadukan",
-        "dilengkapi",
-        "dirancang",
-        "ringkas",
-        "enak",
-        "simpel",
-        "mudah",
-        "presisi",
-        "pas",
-        "fungsi",
-        "unggul",
-    )
     detail_proof_re = re.compile(
         r"(?:\d|\b(?:persen|mili|ml|gram|kilo|kg|cm|bahan|katun|baja|kaca|niacinamide|ceramide|"
         r"tekstur|rangka|jahitan|kunci|lapisan|ukuran|kapasitas|pipet|saku|sandaran|sol|resleting)\b)",
         re.IGNORECASE,
     )
     cta_words = ("keranjang", "tautan", "komentar", "etalase", "cek")
-
     return {
-        "emotion_pain": any(w in text for w in criteria_or_pain_words),
-        "solution_usp": any(w in text for w in solution_usp_words),
-        "detail_review": bool(detail_proof_re.search(text)),
-        "before_after": True,  # Kept key for UI/backward compatibility; represents Routine/Context proof
-        "cta": any(c in text for c in cta_words),
+        "hook": "hook" in covered,
+        "emotion_pain": "pain" in covered,
+        "detail_review": "detail" in covered or bool(detail_proof_re.search(text)),
+        "solution_usp": "solusi" in covered,
+        "before_after": "before_after" in covered,
+        "cta": "cta" in covered and any(c in text for c in cta_words),
     }
+
+
+def _assign_scene_elements(scenes: list[FlowScene], structure: SceneStructureSpec) -> list[list[str]]:
+    """Give every scene its story elements so the whole video covers all six, in order."""
+    n = len(scenes)
+    if n == len(structure.scenes):
+        return [list(p) for p in structure.scenes]
+    from_llm = [normalize_scene_elements(s.elements) for s in scenes]
+    if all(from_llm) and {e for el in from_llm for e in el} == set(SCENE_ELEMENT_ORDER):
+        return from_llm
+    if n in (3, 4, 6):
+        return [list(p) for p in structure_for_scene_count(n).scenes]
+    if n < 6:
+        groups: list[list[str]] = [[] for _ in range(n)]
+        for i, e in enumerate(SCENE_ELEMENT_ORDER):
+            groups[min(n - 1, i * n // len(SCENE_ELEMENT_ORDER))].append(e)
+        return groups
+    last = len(SCENE_ELEMENT_ORDER) - 1
+    return [[SCENE_ELEMENT_ORDER[min(last, round(j * last / (n - 1)))]] for j in range(n)]
 
 
 def enforce_commercial_mechanisms(
@@ -997,20 +1039,19 @@ def enforce_commercial_mechanisms(
     is_faceless: bool = False,
     platform_mode: PlatformMode = PlatformMode.SHOPEE,
     profile: TalentSavedProfile | None = None,
-    flow_model: FlowModelProfile | None = None,
     audio_strategy: AudioStrategy | None = None,
     video_goal: VideoGoal | None = None,
     ugc_format: UGCFormat | None = None,
     promo_data: PromoData | None = None,
     variation_index: int = 0,
     past_fingerprints: list[dict[str, Any]] | None = None,
+    scene_structure: str | None = None,
 ) -> BlueprintResponse:
-    """Deterministically enforce Flow Model limits, 15-Category Safety, Claim Ledger, Variation, & Positive Phrasing."""
+    """Deterministically enforce per-scene structure (<=15 s each), 15-Category Safety, Claim Ledger, Variation, & Positive Phrasing."""
     effective_faceless = profile.is_faceless if profile is not None else is_faceless
     is_hybrid_real = profile.is_hybrid_real if profile is not None else False
-    effective_model = flow_model or bp.flow_model or FlowModelProfile.OMNI_1_2
     effective_audio = audio_strategy or bp.audio_strategy or (
-        AudioStrategy.REAL_VOICE if is_hybrid_real else AudioStrategy.VEO_LIPSYNC
+        AudioStrategy.REAL_VOICE if is_hybrid_real else AudioStrategy.FLOW_DIALOGUE
     )
     effective_goal = video_goal or bp.video_goal or VideoGoal.FAST_SALES
 
@@ -1019,6 +1060,11 @@ def enforce_commercial_mechanisms(
         bp.product_analysis.category,
         " ".join(bp.product_knowledge.technical_specs_and_materials),
     )
+
+    structure = resolve_scene_structure(scene_structure or bp.scene_structure)
+    if len(bp.scenes) != len(structure.scenes) and not scene_structure:
+        structure = structure_for_scene_count(len(bp.scenes))
+    scene_elements = _assign_scene_elements(list(bp.scenes), structure)
 
     recipe = select_variation_recipe(
         product_key=bp.product_analysis.product_name,
@@ -1029,8 +1075,10 @@ def enforce_commercial_mechanisms(
         preferred_format=ugc_format or bp.ugc_format,
         buyer_segment=profile.buyer_segment if profile else None,  # type: ignore[arg-type]
         past_fingerprints=past_fingerprints,
+        scene_plan=[tuple(e) for e in scene_elements],
     )
     effective_format: UGCFormat = ugc_format or recipe["ugc_format"]
+    element_shots: dict[str, dict[str, Any]] = recipe["element_shots"]
 
     avatar_handle, _ = _parse_avatar_handle_and_traits(
         profile.avatar_flow_tag if profile else "@me"
@@ -1071,20 +1119,15 @@ def enforce_commercial_mechanisms(
     ]
     if is_hybrid_real:
         checklist.append(
-            "Hybrid Real (Direkomendasikan): Rekam 2–3 klip HP asli (tangan & tekstur produk + suara sendiri), gunakan Google Flow hanya untuk klip lifestyle/cutaway."
+            "Hybrid Real (Direkomendasikan): Rekam klip HP asli untuk scene bertanda 'Real Phone Clip' (tangan & tekstur produk + suara sendiri), gunakan Google Flow untuk scene lainnya."
         )
     elif not effective_faceless:
         checklist.append(
             f"Ingredient 2 ({avatar_handle}): Upload foto wajah berizin milik sendiri (dewasa >=18 tahun, bukan persona dokter/nakes)."
         )
-    if effective_model == FlowModelProfile.OMNI_1_2:
-        checklist.append(
-            "Model Google Flow: Pilih Gemini Omni Flash 1.2 (mendukung klip 3–15 detik dan konsistensi karakter/produk)."
-        )
-    else:
-        checklist.append(
-            "Model Google Flow: Pilih Veo 3.1 (Ingredients = 8 detik; sambung klip berikutnya lewat Save frame -> Start frame di Scenebuilder)."
-        )
+    checklist.append(
+        f"Video dibuat per scene ({len(bp.scenes)} scene, masing-masing maks 15 detik): generate satu per satu dengan ingredient yang sama, lalu susun berurutan di CapCut."
+    )
 
     updated_setup = bp.flow_setup.model_copy(
         update={
@@ -1098,7 +1141,7 @@ def enforce_commercial_mechanisms(
         }
     )
 
-    # Ensure data-backed CTA on final scene when no promo data supports urgency/social proof
+    # Ensure data-backed CTA on the CTA scene when no promo data supports urgency/social proof
     cta_sentence, _ = select_data_backed_cta(
         platform_mode=platform_mode,
         promo_data=promo_data,
@@ -1106,28 +1149,23 @@ def enforce_commercial_mechanisms(
     )
 
     fixed_scenes: list[FlowScene] = []
-    shots_for_scenes = recipe["shots"]
-    for idx, scene in enumerate(bp.scenes, start=1):
-        shot_spec = shots_for_scenes[(idx - 1) % len(shots_for_scenes)]
-        risk_lvl = shot_spec.get("risk_level", "low")
+    for idx, (scene, elems) in enumerate(zip(bp.scenes, scene_elements), start=1):
+        shot_spec = element_shots.get(elems[0]) or recipe["shots"][(idx - 1) % len(recipe["shots"])]
+        risk_lvl = max(
+            (element_shots.get(e, {}).get("risk_level", "low") for e in elems),
+            key=lambda r: {"low": 0, "medium": 1, "high": 2}.get(r, 0),
+        )
         resolved_action = _normalize_flow_action(
             raw_action=scene.flow_action,
             scene_idx=idx,
-            prompt_en=scene.flow_prompt_en,
-            flow_model=effective_model,
+            elements=elems,
             risk_level=risk_lvl,
             is_hybrid_real=is_hybrid_real,
         )
-
-        # Clean role names from legacy banned patterns
-        role_clean = scene.role.strip()
-        if "kelemahan produk lain" in role_clean.lower() or "kelemahan" in role_clean.lower():
-            role_clean = "Kriteria Memilih"
-        if tax_spec.is_sensitive and "before" in role_clean.lower():
-            role_clean = "Rutinitas Pemakaian"
+        role_clean = scene_role_label(elems, is_sensitive=tax_spec.is_sensitive)
 
         raw_vo = scene.vo_script_id.strip()
-        if idx == len(bp.scenes) and (promo_data is None or not promo_data.has_any_data):
+        if "cta" in elems and (promo_data is None or not promo_data.has_any_data):
             # Replace fake urgency / generic CTA if unbacked
             if re.search(
                 r"\b(?:sering habis|stok|repeat order|beli sekarang di shopee)\b",
@@ -1135,18 +1173,15 @@ def enforce_commercial_mechanisms(
                 flags=re.IGNORECASE,
             ):
                 raw_vo = cta_sentence
+        if "cta" in elems and not re.search(r"\b(?:keranjang|tautan|etalase|komentar)\b", raw_vo, flags=re.IGNORECASE):
+            raw_vo = f"{raw_vo.rstrip()} {cta_sentence}".strip()
 
         vo_clean = normalize_indonesian_speech_orthography(
             normalize_platform_terms(raw_vo, platform_mode=platform_mode)
         )
-        uses_ing = idx == 1 and effective_model != FlowModelProfile.OMNI_1_2
-        scene_dur = validate_and_calibrate_flow_duration(
-            vo_word_count=count_words(vo_clean),
-            requested_duration_sec=scene.duration_sec,
-            flow_model=effective_model,
-            uses_ingredients=uses_ing,
-        )
-        # Trim VO to strictly fit clip duration at 2.3 words/sec
+        requested = scene.duration_sec if scene.duration_sec else default_scene_duration(elems)
+        scene_dur = calibrate_scene_duration(count_words(vo_clean), max(requested, 3))
+        # Trim VO to strictly fit the scene (2.3 words/sec, max 15 s per Flow generation)
         vo_clean = trim_vo_to_word_budget(vo_clean, max_words_for_duration(scene_dur))
 
         minimal_prompt = _compose_minimalist_flow_prompt(
@@ -1169,19 +1204,7 @@ def enforce_commercial_mechanisms(
             avatar_lock_en=avatar_lock,
             visual_bible_en=bible,
         )
-
-        continuity = re.sub(r"\bJump\s+to\b", "Save frame -> Start frame", scene.continuity_note.strip(), flags=re.IGNORECASE)
-        if not continuity:
-            if resolved_action == "Real Phone Clip":
-                continuity = "Rekam langsung dengan kamera HP di cahaya jendela alami untuk bukti otentik."
-            elif idx == 1:
-                continuity = "Klip pembuka di Google Flow memakai @ProductAuthority (produk terlihat di detik pertama)."
-            elif resolved_action == "First + Last Frame":
-                continuity = "Gunakan fitur Frames First + Last di Veo 3.1 agar perubahan posisi produk terkunci rapi."
-            elif resolved_action == "Extend":
-                continuity = f"Lanjut cepat dari frame terakhir Klip {idx - 1} lewat Extend (berjalan di Veo 3.1 Lite)."
-            else:
-                continuity = f"Pause Klip {idx - 1} di frame terakhir -> klik Save frame -> jadikan Start frame Klip {idx} di Scenebuilder."
+        continuity = build_scene_continuity_note(resolved_action, idx, uses_avatar=not effective_faceless)
 
         voice_prompt = compose_talking_voice_flow_prompt(
             minimal_prompt=minimal_prompt,
@@ -1201,6 +1224,8 @@ def enforce_commercial_mechanisms(
             shot_spec=shot_spec,
             recipe_setting_en=recipe["setting_en"],
             recipe_light_en=recipe["lighting_en"],
+            elements=elems,
+            element_motion_cues={e: element_shots[e].get("motion_cue", "") for e in elems if e in element_shots},
         )
         headline_clean = _trim_headline_words(
             normalize_platform_terms(scene.on_screen_text_id, platform_mode=platform_mode),
@@ -1212,7 +1237,7 @@ def enforce_commercial_mechanisms(
                 update={
                     "scene_number": idx,
                     "role": role_clean,
-                    "flow_model": effective_model,
+                    "elements": list(elems),
                     "flow_action": resolved_action,
                     "shot_id": shot_spec["id"],
                     "action_risk_level": risk_lvl,
@@ -1249,18 +1274,19 @@ def enforce_commercial_mechanisms(
     # Audio-strategy specific CapCut finishing note (T09 — never two voices!)
     if effective_audio == AudioStrategy.REAL_VOICE:
         pacing_note = (
-            "Strategi Suara Asli (1 Sumber Suara): Klip Google Flow hanya berisi ambience ruangan. "
-            "Rekam VO dengan suara Anda sendiri di HP/CapCut, nyalakan Auto-Caption di safe-zone atas-tengah, BGM tipis -22dB."
+            "Strategi Suara Asli (1 Sumber Suara): Scene Google Flow hanya berisi ambience ruangan. "
+            "Susun scene berurutan, rekam VO dengan suara Anda sendiri di HP/CapCut, nyalakan Auto-Caption di safe-zone atas-tengah, BGM tipis -22dB."
         )
     elif effective_audio == AudioStrategy.TTS_CAPCUT:
         pacing_note = (
-            "Strategi TTS CapCut (1 Sumber Suara): Klip Google Flow tanpa dialog. "
-            "Import vo_capcut.mp3 + .srt ke CapCut, BGM -22dB, dan WAJIB aktifkan label Konten AI."
+            "Strategi TTS CapCut (1 Sumber Suara): Scene Google Flow tanpa dialog. "
+            "Susun scene berurutan, import vo_capcut.mp3 + .srt ke CapCut, BGM -22dB, dan WAJIB aktifkan label Konten AI."
         )
     else:
         pacing_note = (
-            "Strategi Suara Google Flow (1 Sumber Suara): Gunakan langsung dialog dari klip Google Flow "
-            "(JANGAN timpa TTS/VO ganda di CapCut). Rapikan jeda antar-klip dengan J-cut, pasang teks di safe-zone atas-tengah, BGM -22dB."
+            "Strategi Suara Google Flow (1 Sumber Suara): Pakai dialog dari tiap scene Google Flow "
+            "(JANGAN timpa TTS/VO ganda di CapCut). Karena tiap scene di-generate terpisah, cek warna suara antar-scene; "
+            "bila berbeda, ganti ke Suara Asli/TTS. Rapikan jeda antar-scene dengan J-cut, teks di safe-zone atas-tengah, BGM -22dB."
         )
 
     reminder = (
@@ -1331,17 +1357,24 @@ def enforce_commercial_mechanisms(
     )
 
     fmt_spec = FORMAT_CATALOG.get(effective_format, FORMAT_CATALOG[UGCFormat.PROBLEM_SOLUTION])
-    strategy_summary = bp.strategy_summary_id.strip() or (
+    total_sec = sum(s.duration_sec for s in fixed_scenes)
+    scene_flow = " → ".join(s.role for s in fixed_scenes)
+    prior_summary = re.sub(r"\n?Alur scene \(.*$", "", bp.strategy_summary_id.strip(), flags=re.MULTILINE).strip()
+    strategy_summary = scrub_model_mentions(prior_summary) or (
         f"Tujuan: {effective_goal.value} · Format: {fmt_spec.label_id} · Kategori: {tax_spec.label_id}\n"
-        f"Model Flow: {effective_model.value} · Strategi Suara: {effective_audio.value} (1 sumber suara konsisten)\n"
+        f"Strategi Suara: {effective_audio.value} (1 sumber suara konsisten)\n"
         f"Lokasi & Vibe: {setting_id_label} · Outfit: {recipe['outfit_id']}"
+    )
+    strategy_summary = (
+        f"{strategy_summary}\n"
+        f"Alur scene ({len(fixed_scenes)} scene, ±{total_sec} detik, tiap scene maks 15 detik): {scene_flow}"
     )
 
     upload_checklist = [
         "Aktifkan toggle resmi 'Konten Dihasilkan AI' (Shopee Video) / label 'AI-generated content' (TikTok Shop).",
         "Pastikan produk & varian warna/ukuran di keranjang 100% sama dengan yang tampil di video.",
         "Pastikan teks overlay berada di safe-zone atas-tengah (20% bawah & sisi kanan bebas tombol UI).",
-        "Gunakan 1 sumber suara saja (jangan gabung dialog Veo dengan TTS CapCut).",
+        "Gunakan 1 sumber suara saja (jangan gabung dialog Google Flow dengan TTS CapCut).",
         "Tempel Pinned Comment berisi spek terverifikasi segera setelah video terbit.",
         "Jangan unggah file video identik ke banyak akun atau mengulang durasi & konteks sama di hari yang sama.",
     ]
@@ -1351,7 +1384,7 @@ def enforce_commercial_mechanisms(
             "strategy_summary_id": strategy_summary,
             "video_goal": effective_goal,
             "ugc_format": effective_format,
-            "flow_model": effective_model,
+            "scene_structure": structure.key,
             "audio_strategy": effective_audio,
             "product_analysis": updated_analysis,
             "product_knowledge": updated_knowledge,
@@ -1374,24 +1407,17 @@ def apply_regenerated_hook(
     profile: TalentSavedProfile | None = None,
     promo_data: PromoData | None = None,
 ) -> BlueprintResponse:
-    """Replace Scene 1 with a new anti-spam Hook and re-enforce Flow model & compliance rules."""
+    """Replace the opening (Hook) scene with a fresh anti-spam Hook and re-enforce structure & compliance rules."""
+    old_first = bp.scenes[0]
     new_scenes = list(bp.scenes)
     new_scenes[0] = payload.scene_1.model_copy(
         update={
             "scene_number": 1,
-            "role": "Hook",
-            "flow_model": bp.flow_model,
+            "role": old_first.role,
+            "elements": list(old_first.elements) or ["hook"],
             "flow_action": "New Scene",
         }
     )
-    if len(new_scenes) >= 2 and payload.scene_2_continuity_note.strip():
-        clean_bridge = re.sub(
-            r"\bJump\s+to\b",
-            "Save frame -> Start frame",
-            payload.scene_2_continuity_note.strip(),
-            flags=re.IGNORECASE,
-        )
-        new_scenes[1] = new_scenes[1].model_copy(update={"continuity_note": clean_bridge})
 
     updated_analysis = bp.product_analysis.model_copy(
         update={"hook_angle": payload.hook_angle.strip()}
@@ -1409,9 +1435,9 @@ def apply_regenerated_hook(
         is_faceless=is_faceless,
         platform_mode=platform_mode,
         profile=profile,
-        flow_model=bp.flow_model,
         audio_strategy=bp.audio_strategy,
         video_goal=bp.video_goal,
         ugc_format=bp.ugc_format,
         promo_data=promo_data,
+        scene_structure=bp.scene_structure,
     )

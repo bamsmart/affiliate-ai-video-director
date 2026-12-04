@@ -4,13 +4,13 @@
 
 ![Python 3.11+](https://img.shields.io/badge/python-3.11%2B%20(3.12%20recommended)-3776AB?logo=python&logoColor=white)
 ![Streamlit](https://img.shields.io/badge/Streamlit-Studio%20UI-FF4B4B?logo=streamlit&logoColor=white)
-![Google Flow](https://img.shields.io/badge/Google%20Flow-Omni%201.2%20%2B%20Veo%203.1-4285F4?logo=google&logoColor=white)
+![Google Flow](https://img.shields.io/badge/Google%20Flow-Prompt%20per%20Scene%20(%E2%89%A415s)-4285F4?logo=google&logoColor=white)
 ![Compliance](https://img.shields.io/badge/Policy%20Gate-TikTok%20Shop%20ID%20%26%20Shopee%20ID-00A86B)
 ![Tests](https://img.shields.io/badge/pytest-passing-brightgreen)
 
 **Policy-Safe AI Affiliate Video Planning & Prompt Studio** for **Shopee Video & TikTok Shop Indonesia** (`App → Google Flow → CapCut`), powered by the [`affiliate-video-director-pro`](.agents/skills/affiliate-video-director-pro/SKILL.md) director workflow.
 
-Instead of rendering video on your server, this app acts as your **AI Video Director, Scriptwriter, and Compliance Gate**—turning product photos and store specs into verified Indonesian scripts, **3 A/B/C hook variants**, **0–100 QC Scorecards**, and copy-ready prompts calibrated for **Google Flow** (**Gemini Omni Flash 1.2** & **Veo 3.1**) and **CapCut**. Runs on **free tiers by default** (Gemini API free tier / OpenRouter `:free` fallback, plus a zero-key **Offline Demo Mode**).
+Instead of rendering video on your server, this app acts as your **AI Video Director, Scriptwriter, and Compliance Gate**—turning product photos and store specs into verified Indonesian scripts, **3 A/B/C hook variants**, **0–100 QC Scorecards**, and copy-ready prompts calibrated for **Google Flow** (per scene ≤15s: Hook, Pain Point, Product Detail, Solution, Before-After, CTA) and **CapCut**. Runs on **free tiers by default** (Gemini API free tier / OpenRouter `:free` fallback, plus a zero-key **Offline Demo Mode**).
 
 ---
 
@@ -32,11 +32,16 @@ Instead of rendering video on your server, this app acts as your **AI Video Dire
 > **Offline Demo Mode Note:** Demo mode runs deterministically without network/API calls using category-aware templates so you can test the full UI, Claim Ledger, Storyboard Splitter, `.SRT` export, and Compliance Gate before connecting an API key.
 
 <details>
-<summary><b>🎬 View Sample Generated Output (Omni Flash 1.2 Prompt + 3 Hook Variants)</b></summary>
+<summary><b>🎬 View Sample Generated Output (Per-Scene Prompts + 3 Hook Variants)</b></summary>
 
-**Copy-Ready Google Flow Prompt (`Gemini Omni Flash 1.2`, 15s, Positive Phrasing):**
+**Scene 1 · Hook (6s, `New Scene`) — paste-ready for Google Flow:**
 ```text
-Featuring @me Indonesian female presenter presents @ProductAuthority clearly in the first second facing camera (0-3s), holds the bottle near shoulder height and tilts it gently so soft morning light highlights the authentic label while speaking naturally (3-9s), and finishes with a genuine closing nod while holding it steady in crisp center focus, set in a warm wooden Indonesian bedroom vanity table beside morning window light. Continuous 15-second 9:16 vertical medium close-up with smooth continuous single-take pacing, handheld smartphone shot with subtle natural sway. Soft morning window daylight, photorealistic UGC smartphone style. Audio: She says in natural casual Indonesian: Sebelum beli serum harian, wajib cek satu detail penting ini dulu. Di LumiGlass Niacinamide, label kemasan Niacinamide 5 persen dan Ceramide NP bikin pemakaian pagi terasa ringkas. Detail ukurannya aku taruh di komentar, produknya di Keranjang Oranye. Isolated dialogue with subtle natural indoor room ambience only. Clean unbranded background, plain surfaces, blank screens.
+Featuring @me Indonesian female presenter tilts @ProductAuthority a quarter turn in the first second catching window light and speaks straight to camera, product fully visible by the first second, set in a green Indonesian home courtyard lawn in golden afternoon daylight. Continuous 6-second 9:16 vertical medium close-up, steady handheld close-up with natural micro-movement. Bright diffused midday daylight, photorealistic UGC smartphone style. Audio: She says in natural casual Indonesian: Punya spek 5 persen, ini alasan LumiGlass Niacinamide 5 persen fungsional banget. Isolated dialogue with subtle natural outdoor breeze ambience only. Clean unbranded background, plain surfaces, blank screens.
+```
+
+**Scene 5 · Routine Before-After (7s) — sensitive category: situation contrast, hands + tabletop only:**
+```text
+Featuring a single continuous clip where first half shows a crowded plain tabletop routine, second half shows a simplified tidy routine with only @ProductAuthority in frame, framed on natural adult Indonesian hands and the tabletop only, set in a green Indonesian home courtyard lawn in golden afternoon daylight. Continuous 7-second 9:16 vertical close-up, overhead top-down smartphone shot with a clean mid-clip cut. Bright diffused midday daylight, photorealistic UGC smartphone style. Audio: She says in natural casual Indonesian: Dulu rutinitasku banyak langkah, sekarang lebih ringkas dengan LumiGlass Niacinamide 5 persen. Isolated dialogue with subtle natural outdoor breeze ambience only. Clean unbranded background, plain surfaces, blank screens.
 ```
 
 **3 Hook Variants (Rendered with the Same Body for A/B Testing):**
@@ -51,12 +56,12 @@ Featuring @me Indonesian female presenter presents @ProductAuthority clearly in 
 
 | Capability | What You Get | Deep Dive |
 | :--- | :--- | :--- |
-| **Google Flow Model Profiles & Credit Estimator** | Dedicated profiles for **Gemini Omni Flash 1.2** (`3–15s` talking clips, up to 7 refs, Characters) and **Veo 3.1 Fast/Quality** (`8s` Ingredients, `4/6/8s` `First + Last Frame`, Scenebuilder `Save frame -> Start frame`), plus live `720p` vs `360p` draft credit estimates. | [Flow Playbook](docs/GOOGLE_FLOW_PROMPT_PLAYBOOK.md) |
+| **Model-Agnostic Per-Scene Prompts (≤15s each)** | Every video is split into separate scenes (default **6 scenes**: Hook · Pain Point · Product Detail · Solution · Before-After · CTA; blended **4** or **3 scene** options). Each scene ships a paste-ready prompt, a 3–15s duration sized to its VO, and Google Flow steps (`New Scene`, `Save frame -> Start frame`, `First + Last Frame`, `Real Phone Clip`) — valid for whichever video model Flow offers. | [Flow Playbook](docs/GOOGLE_FLOW_PROMPT_PLAYBOOK.md) |
 | **Indonesia Compliance-by-Design (Script + Visual + Identity)** | Audits Indonesian copy **and** English visual prompts against TikTok Shop ID AIGC (Oct 2026), Shopee Video ID, & BPOM Reg. 18/2024. Blocks disparaging brand comparisons, sensitive *before-after*, AI skin/body effects, crisis stories, medical personas, and minors `<18`. **Locks prompt copy when `BLOCKED`.** | [Policy Sources](docs/POLICY_SOURCES.md) |
 | **Claim Ledger & Web Snippet Quarantine** | Tracks every spec with its source (`label_foto`, `listing`, `catatan_user` = `VERIFIED`). Public DuckDuckGo web snippets are quarantined (`verified=false`) and blocked from entering voiceovers unverified. | `src/knowledge_enricher.py` |
 | **2-Stage LLM (`gemini-3.8-flash`) + 0–100 QC Judge** | Stage 1 (`temp=0.2`) extracts factual specs & Claim Ledger; Stage 2 (`temp=0.72`) drafts **3 distinct hook types**; Stage 3 scores **7 QC pillars (`0–100`)** and enforces `<= 2.3 words/sec` Indonesian speech tempo + Google's positive prompt guide. Transparent badge warns if falling back to small `:free` models. | `src/qc_engine.py`, `src/llm_client.py` |
 | **15 Categories, 12 UGC Formats & Uniqueness Guard** | Tailors framing & safe micro-actions across 15 categories (e.g., cotton drape for apparel, adult-hands-only for toys/baby), 12 UGC formats, and seeded shot library (`shot_library.yaml`). Cross-session history keys by **image SHA-256 + URL + product name** and rotates variables if similarity `> 0.70`. | `src/taxonomy_and_formats.py` |
-| **Clean Multi-Reference Ingredients & Hybrid Real** | Exports multi-angle uploads as **separate clean reference files** (preventing duplicate-product hallucinations), warns on seller promo banners, slices Nano Banana Storyboard Grids into `.zip`, and outputs real phone shot lists for **Hybrid Real** mode. | `src/image_prep.py` |
+| **Clean Multi-Reference Ingredients & Hybrid Real** | Exports multi-angle uploads as **separate clean reference files** (preventing duplicate-product hallucinations), warns on seller promo banners, slices Flow image Storyboard Grids into `.zip`, and outputs real phone shot lists for **Hybrid Real** mode. | `src/image_prep.py` |
 | **Anti-Ban Posting Planner & Commission Loop** | Tracks rolling 7-day posts per account (warns before TikTok's `5 non-interactive videos / 7 days` limit & Shopee same-day repeats), imports affiliate CSV metrics (`70% exploit / 30% explore`), and alerts on Rp 0 AI commission anomalies. | `src/posting_planner.py`, `src/performance_store.py` |
 
 ---
@@ -72,8 +77,8 @@ flowchart TD
     DEMO --> COMP
     S2 --> COMP["Compliance & 0-100 QC Gate<br/>Script + Visual + Minor/Medical/Consent Check"]
     COMP --> MODE{"Workflow?"}
-    MODE -- "Direct / Omni 1.2" --> FLOW["Google Flow Render<br/>Omni 1.2 (3-15s) or Veo 3.1 (8s + Scenebuilder)"]
-    MODE -- "Pro Storyboard" --> GRID["Nano Banana Grid -> Auto-Split Keyframes ZIP -> Frames to Video"]
+    MODE -- "Direct" --> FLOW["Google Flow per Scene<br/>6 scenes (or blended 4/3), max 15s each"]
+    MODE -- "Pro Storyboard" --> GRID["Flow Image Grid -> Auto-Split Keyframes ZIP -> Frames to Video"]
     MODE -- "Hybrid Real" --> HYB["2-3 Real Phone Clips + AI Lifestyle Cutaways"]
     FLOW --> CAP["CapCut Finishing (Single Audio Source: Real Voice / Flow Voice / edge-tts MP3+SRT)"]
     GRID --> CAP
@@ -88,7 +93,7 @@ flowchart TD
 | Path | Role |
 | :--- | :--- |
 | `app.py` | Streamlit Studio UI (Laptop 2-Col & Mobile 1-Col), `APP_PIN` lock, BYOK session panel, Claim Ledger, QC Scorecard, Storyboard Splitter, Posting & Performance tabs |
-| `config.yaml` | Planner LLM models (`gemini-3.8-flash`, OpenRouter presets), Google Flow model capability/credit matrix (`omni_1_2`, `veo_3_1_*`), TTS voices, and paths |
+| `config.yaml` | Planner LLM models (`gemini-3.8-flash`, OpenRouter presets), TTS voices, and paths |
 | `src/` | Core engine modules: `schemas.py`, `config.py`, `compliance.py`, `knowledge_enricher.py`, `taxonomy_and_formats.py`, `shot_library.yaml`, `blueprint_engine.py`, `prompts.py`, `llm_client.py`, `qc_engine.py`, `image_prep.py`, `history_store.py`, `posting_planner.py`, `performance_store.py`, `service.py`, `exporter.py`, `voiceover.py`, `srt_export.py`, `talent_store.py` |
 | `docs/` | [USER_GUIDE.md](docs/USER_GUIDE.md), [USER_GUIDE.id.md](docs/USER_GUIDE.id.md), [GOOGLE_FLOW_PROMPT_PLAYBOOK.md](docs/GOOGLE_FLOW_PROMPT_PLAYBOOK.md), [POLICY_SOURCES.md](docs/POLICY_SOURCES.md), and audit records in `docs/tasks/` |
 | `.agents/skills/` | Agent skill definitions (open `SKILL.md` convention for AI-assisted engineering; optional at runtime). [`affiliate-video-director-pro`](.agents/skills/affiliate-video-director-pro/SKILL.md) is the single active source of truth |
@@ -152,10 +157,10 @@ streamlit run app.py
 
 - **HTTP `429` / `404` on Gemini:** The router fails over automatically to backup Gemini models (`gemini-3.6-flash`, `gemini-3.1-flash-lite`) or OpenRouter and displays a quality tier badge if a small `:free` fallback was used.
 - **Copy box is locked (`BLOCKED`):** A hard policy rule triggered (e.g., medical cure claim, disparaging another brand, or unchecked avatar face consent). Click **`Perbaiki klaim & visual otomatis`** *(Auto-fix claims & visuals)* or check the avatar consent box.
-- **`15s` vs `10s` vs `8s` Clip Modes:** `15s` (`~60` credits at 720p) and `10s` (`~30` credits, free-account friendly) run in a single take on **Gemini Omni Flash 1.2**. On **Veo 3.1**, Ingredients clips are `8s` max—chain extra clips via `Save frame -> Start frame` in **Scenebuilder**.
+- **Why separate scenes?** Google Flow caps one generation at 15s, so the full Hook → Pain → Detail → Solution → Before-After → CTA story is generated scene by scene with the same ingredients and assembled in CapCut. If Flow doesn't offer the exact duration, use the nearest one and trim in CapCut.
 - **`edge-tts` MP3 fails offline:** `edge-tts` requires internet access to Microsoft Edge's free neural speech endpoint; `.SRT` subtitle files are still generated locally offline.
 
-**Mini-Glossary:** **`@ProductAuthority`** = clean uncropped packshot locking exact product geometry in Flow · **`@me`** = your adult personal avatar tag in Flow · **Gemini Omni Flash 1.2** = Flow's `3–15s` multi-reference talking video model · **Veo 3.1** = Flow's `4/6/8s` video model supporting `First + Last Frame` state transitions · **Nano Banana** = Flow's image model for clean packshots & storyboard grids · **Hybrid Real** = combining 2–3 real phone clips with AI cutaways · **Claim Ledger** = table verifying every product claim's source before scripting · **BYOK** = Bring Your Own API Key in browser session memory.
+**Mini-Glossary:** **`@ProductAuthority`** = clean uncropped packshot locking exact product geometry in Flow · **`@me`** = your adult personal avatar tag in Flow · **Hybrid Real** = combining 2–3 real phone clips with AI cutaways · **Claim Ledger** = table verifying every product claim's source before scripting · **BYOK** = Bring Your Own API Key in browser session memory.
 
 ---
 

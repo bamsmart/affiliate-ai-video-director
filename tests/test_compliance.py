@@ -46,13 +46,13 @@ def test_platform_terms_and_hashtag_normalizers():
 
 
 def test_offline_demo_blueprint_passes_compliance():
-    bp = build_offline_demo_blueprint(TalentSavedProfile(), scene_count=3)
+    bp = build_offline_demo_blueprint(TalentSavedProfile(), scene_structure="6_scene")
     rep = audit_blueprint(bp)
     assert rep.status == "SAFE"
 
 
 def test_sanitize_blueprint_cleans_scenes_and_captions():
-    bp = build_offline_demo_blueprint(TalentSavedProfile(), scene_count=3)
+    bp = build_offline_demo_blueprint(TalentSavedProfile(), scene_structure="6_scene")
     bp.scenes[0].vo_script_id = "Dijamin menyembuhkan masalah kulit dan 100% ampuh!"
     bp.capcut_finishing.shopee_caption_and_hashtags = "Termurah se-Indonesia beli di WA sekarang #kursi lipat"
     assert audit_blueprint(bp).status == "BLOCKED"
@@ -74,7 +74,7 @@ def test_new_indonesian_banned_claims_and_voice_prompt_auto_sanitize() -> None:
 
     prof = TalentSavedProfile()
     bp = enforce_commercial_mechanisms(
-        build_offline_demo_blueprint(prof, scene_count=3),
+        build_offline_demo_blueprint(prof, scene_structure="6_scene"),
         profile=prof,
     )
     dirty_scenes = list(bp.scenes)
