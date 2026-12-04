@@ -25,6 +25,22 @@ from src.config import (
     redact_secrets,
 )
 from src.exporter import save_blueprint_artifacts
+from src.flow_enhancer import (
+    PRIVATE_NOTICE_ID,
+    PUBLIC_LOCKED_NOTICE_ID,
+    PUBLIC_NOTICE_ID,
+    FlowEnhancerError,
+    enhance_flow_prompts,
+    format_package_plain_text,
+    get_app_mode,
+    get_claude_cli_status,
+    get_claude_model,
+    is_app_mode_locked_public,
+    load_saved_package,
+    render_package_markdown,
+    resolve_app_mode,
+    save_package,
+)
 from src.history_store import list_saved_blueprints
 from src.image_prep import (
     build_frames_zip,
@@ -311,6 +327,24 @@ st.caption(
     "Studio Direktur Video Affiliate — prompt Google Flow per scene (maks 15 detik/scene: Hook, Pain Point, Detail Produk, Solusi, Before-After, CTA), Aman Kebijakan Indonesia, Claim Ledger Jujur, & Skor QC Otomatis."
 )
 
+# ── App edition: PUBLIC (as-is) vs PRIVATE (Claude finalisation) ─────────────
+if is_app_mode_locked_public():
+    app_mode = resolve_app_mode(None)
+    st.caption(PUBLIC_LOCKED_NOTICE_ID)
+else:
+    private_on = st.toggle(
+        "Versi PRIVATE (Finalisasi dengan Claude)",
+        value=(get_app_mode() == "private"),
+        key="app_mode_private_toggle",
+        help="Aktif: setelah prompt Gemini jadi, ada tombol Finalisasi dengan Claude (memakai kuota langganan Claude Anda). "
+        "Nonaktif: versi PUBLIC, prompt Gemini ditampilkan apa adanya.",
+    )
+    app_mode = resolve_app_mode(private_on)
+if app_mode == "private":
+    st.success(PRIVATE_NOTICE_ID, title="Versi PRIVATE — Finalisasi Claude aktif", icon=":material/lock_person:")
+else:
+    st.info(PUBLIC_NOTICE_ID, title="Versi PUBLIC", icon=":material/public:")
+
 # ── Open-Source BYOK Key Panel ───────────────────────────────────────────────
 pre_gem = get_gemini_api_key(str(st.session_state.get("override_gemini", "")))
 pre_or = get_openrouter_api_key(str(st.session_state.get("override_or", "")))
@@ -388,9 +422,9 @@ active_gemini_key = get_gemini_api_key(override_gemini)
 active_or_key = get_openrouter_api_key(override_or)
 
 # ── Simple 4-Step Input Card ─────────────────────────────────────────────────
-# Pengguna awam cukup menjawab 4 pertanyaan. Semua setelan teknis (struktur scene,
-# format UGC, gaya bicara, strategi suara, mode alur) diturunkan otomatis dari
-# jawaban ini, dan hanya bisa diubah manual di "Pengaturan lanjutan".
+# Non-technical users only answer 4 questions. Every technical setting (scene structure,
+# UGC format, speaking style, audio strategy, workflow mode) is derived automatically
+# from those answers and can only be overridden manually under "Pengaturan lanjutan".
 AUTO_OPT = "auto"
 
 VIDEO_STYLES: dict[str, dict] = {
@@ -399,21 +433,21 @@ VIDEO_STYLES: dict[str, dict] = {
         "desc": "Singkat & langsung ajak beli (3 scene)",
         "goal": VideoGoal.FAST_SALES,
         "structure": "3_scene",
-        "persona": PersonaStyle.ANTUSIAS,
+        "persona": PersonaStyle.ENTHUSIASTIC,
     },
     "detail": {
         "label": "Jelasin Detail",
         "desc": "Bedah fitur & bahan lengkap (6 scene)",
         "goal": VideoGoal.EXPLAIN_DETAILS,
         "structure": "6_scene",
-        "persona": PersonaStyle.ELEGAN,
+        "persona": PersonaStyle.ELEGANT,
     },
     "santai": {
         "label": "Review Santai",
         "desc": "Gaya ngobrol natural ala UGC (4 scene)",
         "goal": VideoGoal.AWARENESS_UGC,
         "structure": "4_scene",
-        "persona": PersonaStyle.SANTAI,
+        "persona": PersonaStyle.CASUAL,
     },
 }
 
@@ -438,7 +472,7 @@ def _talent_mode_from_presence(presence: TalentPresence) -> str:
 
 
 with st.container(border=True):
-    # ── Langkah 1: Produk ────────────────────────────────────────────────────
+    # ── Step 1: Product ──────────────────────────────────────────────────────
     st.markdown("#### 1. Produk apa yang mau dijual?")
     product_files = st.file_uploader(
         "Foto produk (boleh lebih dari 1 sudut, tanpa watermark toko)",
@@ -489,7 +523,7 @@ with st.container(border=True):
             quick_product_name.strip(), "", str(st.session_state.get("quick_key_features", "")).strip()
         )
 
-    # ── Langkah 2: Jenis video ───────────────────────────────────────────────
+    # ── Step 2: Video type ───────────────────────────────────────────────────
     st.markdown("#### 2. Mau video seperti apa?")
     video_style_key = st.segmented_control(
         "Jenis video",
@@ -503,7 +537,7 @@ with st.container(border=True):
     active_style = VIDEO_STYLES[video_style_key]
     st.caption(active_style["desc"])
 
-    # ── Langkah 3: Siapa yang tampil ─────────────────────────────────────────
+    # ── Step 3: Who appears on screen ────────────────────────────────────────
     st.markdown("#### 3. Siapa yang tampil di video?")
     talent_mode_key = st.segmented_control(
         "Siapa yang tampil",
@@ -588,7 +622,7 @@ with st.container(border=True):
             icon=":material/videocam:",
         )
 
-    # ── Langkah 4: Platform ──────────────────────────────────────────────────
+    # ── Step 4: Platform ─────────────────────────────────────────────────────
     st.markdown("#### 4. Mau dijual di mana?")
     platform_labels = {
         PlatformMode.SHOPEE.value: "Shopee",
@@ -647,7 +681,7 @@ with st.container(border=True):
         key="btn_generate_blueprint",
     )
 
-    # ── Pengaturan lanjutan (semua default = Otomatis) ───────────────────────
+    # ── Advanced settings (every default = Automatic) ────────────────────────
     is_hybrid = quick_presence_val == TalentPresence.HYBRID_REAL.value
     auto_audio = AudioStrategy.REAL_VOICE if is_hybrid else AudioStrategy.FLOW_DIALOGUE
     rec_formats = recommend_formats_for_goal(active_style["goal"])
@@ -788,7 +822,7 @@ active_scene_structure = (
     active_style["structure"] if scene_structure_key in (None, AUTO_OPT) else scene_structure_key
 )
 active_audio_strategy = auto_audio if selected_audio_str in (None, AUTO_OPT) else AudioStrategy(selected_audio_str)
-# Strategi suara sudah menentukan ada/tidaknya dialog di prompt; tidak perlu toggle terpisah.
+# The audio strategy already decides whether prompts carry dialogue; no separate toggle needed.
 include_native_voice = True
 active_persona = (
     active_style["persona"] if selected_persona_val in (None, AUTO_OPT) else PersonaStyle(selected_persona_val)
@@ -828,7 +862,7 @@ effective_extra_note = " — ".join(
 effective_raw_specs = "\n\n".join(
     part
     for part in [
-        f"FITUR UTAMA WAJIB DIBEDAH (Feature -> Benefit): {quick_key_features.strip()}"
+        f"KEY FEATURES TO BREAK DOWN (Feature -> Benefit): {quick_key_features.strip()}"
         if quick_key_features.strip()
         else "",
         raw_specs_text.strip(),
@@ -897,6 +931,160 @@ if generate_clicked:
 # ── Output Cockpit ───────────────────────────────────────────────────────────
 record_obj: SavedBlueprintRecord | None = st.session_state.get("record")
 comp_obj = st.session_state.get("compliance_report")
+
+def _claude_product_context(rec: SavedBlueprintRecord) -> str:
+    """Product facts for Claude: name, category, verified vs unverified claims, platform."""
+    bp_ = rec.blueprint
+    pa_ = bp_.product_analysis
+    lines = [
+        f"Product name: {pa_.product_name}",
+        f"Category: {pa_.category}",
+        f"Platform: {rec.platform_mode.value}",
+        f"Target buyer: {pa_.target_audience}",
+    ]
+    if pa_.usp:
+        lines.append("Listing USPs: " + "; ".join(pa_.usp))
+    if pa_.pain_points:
+        lines.append("Buyer pain points: " + "; ".join(pa_.pain_points))
+    pk_ = bp_.product_knowledge
+    if pk_.technical_specs_and_materials:
+        lines.append("Technical specs (check against the claim ledger): " + "; ".join(pk_.technical_specs_and_materials))
+    if pk_.how_it_works_or_usage_tip:
+        lines.append(f"How it is used: {pk_.how_it_works_or_usage_tip}")
+    if pk_.top_buyer_objection_and_answer:
+        lines.append(f"Top buyer objection: {pk_.top_buyer_objection_and_answer}")
+    verified = [c.text for c in bp_.claim_ledger if c.verified]
+    unverified = [c.text for c in bp_.claim_ledger if not c.verified]
+    if verified:
+        lines.append("VERIFIED claims (allowed): " + "; ".join(verified))
+    if unverified:
+        lines.append("UNVERIFIED claims (must be marked *): " + "; ".join(unverified))
+    return "\n".join(lines)
+
+
+def _render_claude_finalizer(rec: SavedBlueprintRecord, raw_scenes_text: str) -> None:
+    """PRIVATE only: send Gemini scenes to Claude Code and show the final Flow prompts."""
+    proj_dir_ = Path(st.session_state["project_dir"])
+    state_key = f"claude_pkg_{rec.project_id}"
+    if state_key not in st.session_state:
+        st.session_state[state_key] = load_saved_package(proj_dir_)
+
+    st.divider()
+    st.subheader("Finalisasi dengan Claude")
+    cli = get_claude_cli_status()
+    if not cli.available:
+        st.warning(
+            cli.message_id + "\n\nSampai siap, pakai prompt Gemini di atas.",
+            title="Claude Code belum siap",
+            icon=":material/terminal:",
+        )
+        return
+
+    st.caption(
+        "Naskah scene di atas dikirim ke Claude Code di laptop ini, diperhalus dengan skill "
+        "`flow-prompt-enhancer`, lalu dicek otomatis (budget kata, durasi, tag produk). "
+        f"Model: `{get_claude_model()}`. Memakai kuota langganan Claude Anda, kira-kira 2–5 menit."
+    )
+    voice_choice = st.segmented_control(
+        "Sumber suara VO",
+        options=["ai_character", "own_voice"],
+        format_func=lambda v: "Suara AI di dalam prompt" if v == "ai_character" else "Rekam suara sendiri (paling aman)",
+        default="ai_character",
+        key="claude_voice_mode",
+    )
+    voice_mode = voice_choice or "ai_character"
+    if voice_mode == "ai_character":
+        st.caption(
+            "Catatan: TikTok Shop Amerika sudah melarang suara AI di video belanja. "
+            "Aturan untuk Indonesia belum dipastikan, jadi cek Akademi TikTok Shop sebelum produksi besar."
+        )
+    if st.button(
+        "Finalisasi dengan Claude",
+        type="primary",
+        icon=":material/auto_awesome:",
+        width="stretch",
+        key="btn_claude_finalize",
+    ):
+        with st.spinner("Claude sedang menyempurnakan prompt per scene..."):
+            try:
+                result = enhance_flow_prompts(
+                    raw_scenes_text,
+                    _claude_product_context(rec),
+                    cli_path=cli.path,
+                    voice_mode=voice_mode,
+                )
+            except FlowEnhancerError as exc:
+                st.error(
+                    f"{exc}\n\nPrompt Gemini di atas tetap bisa dipakai.",
+                    title="Finalisasi Claude gagal",
+                    icon=":material/error:",
+                )
+            else:
+                save_package(result.package, proj_dir_, rec.blueprint.product_analysis.product_name)
+                st.session_state[state_key] = result.package
+                st.session_state[f"{state_key}_issues"] = result.issues
+
+    pkg = st.session_state.get(state_key)
+    if pkg is None:
+        return
+
+    issues = st.session_state.get(f"{state_key}_issues") or []
+    if issues:
+        st.warning(
+            "Claude sudah mencoba memperbaiki, tapi masih ada catatan berikut. Cek sebelum render:\n"
+            + "\n".join(f"- {i}" for i in issues),
+            title="Catatan validasi otomatis",
+            icon=":material/rule:",
+        )
+    else:
+        st.success(
+            "Hasil Claude lolos validasi otomatis. Tempel per scene ke Google Flow.",
+            title="Prompt final siap pakai",
+            icon=":material/task_alt:",
+        )
+
+    if pkg.notes_id:
+        with st.expander("Catatan perbaikan dari Claude", icon=":material/edit_note:"):
+            st.markdown("\n".join(f"- {n}" for n in pkg.notes_id))
+    for step_idx, step in enumerate(pkg.setup, start=1):
+        with st.container(border=True):
+            st.markdown(f"**Setup {step_idx} · {step.title_id}**")
+            if step.instruction_id:
+                st.markdown(step.instruction_id)
+            if step.prompt_en:
+                st.code(step.prompt_en, language="text", wrap_lines=True)
+    for sc_ in pkg.scenes:
+        with st.container(border=True):
+            st.markdown(
+                f"**Scene {sc_.scene_number} · {sc_.role}** — {sc_.model} · {sc_.duration_sec} detik · `{sc_.flow_step}`"
+            )
+            if sc_.on_screen_text_id:
+                st.caption(f"Teks layar: `{sc_.on_screen_text_id}`")
+            if sc_.prompt_en:
+                st.code(sc_.prompt_en, language="text", wrap_lines=True)
+            if sc_.vo_id:
+                st.caption(f"VO ({sc_.vo_word_count} kata): {sc_.vo_id}")
+    if pkg.capcut_steps_id:
+        with st.expander("Langkah merangkai di CapCut", icon=":material/content_cut:"):
+            st.markdown("\n".join(f"{i}. {s_}" for i, s_ in enumerate(pkg.capcut_steps_id, start=1)))
+    if pkg.claims_to_check_id:
+        st.warning(
+            "\n".join(f"- {c}" for c in pkg.claims_to_check_id),
+            title="Klaim yang perlu dicek sebelum produksi",
+            icon=":material/fact_check:",
+        )
+    with st.expander("Salin semua prompt Claude sekaligus", icon=":material/content_copy:"):
+        st.code(format_package_plain_text(pkg), language="text", wrap_lines=True)
+    st.download_button(
+        "Download prompt final Claude (.md)",
+        data=render_package_markdown(pkg, rec.blueprint.product_analysis.product_name).encode("utf-8"),
+        file_name=f"{rec.project_id}_flow_prompts_claude.md",
+        mime="text/markdown",
+        icon=":material/download:",
+        width="stretch",
+        key="btn_dl_claude_prompts_md",
+    )
+
 
 if record_obj is not None and comp_obj is not None:
     bp = record_obj.blueprint
@@ -1155,6 +1343,9 @@ if record_obj is not None and comp_obj is not None:
                     width="stretch",
                     key="btn_dl_scene_prompts_txt",
                 )
+
+                if app_mode == "private":
+                    _render_claude_finalizer(record_obj, all_prompts_txt)
 
             with st.container(horizontal=True):
                 regen_hook_clicked = st.button(

@@ -21,9 +21,9 @@ def resolve_default_tts_settings(profile: TalentSavedProfile | None) -> tuple[st
         if profile.talent_presence == TalentPresence.AVATAR_MALE_ID
         else "id-ID-GadisNeural"
     )
-    if profile.persona == PersonaStyle.ANTUSIAS:
+    if profile.persona == PersonaStyle.ENTHUSIASTIC:
         rate = "+10%"
-    elif profile.persona == PersonaStyle.ELEGAN:
+    elif profile.persona == PersonaStyle.ELEGANT:
         rate = "+0%"
     else:
         rate = "+5%"

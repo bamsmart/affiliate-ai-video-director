@@ -64,7 +64,7 @@ def test_text_only_talent_presets_and_legacy_migration(tmp_path: Path):
         preset_id="hijab_preset",
         talent_name="Hijab Antusias",
         talent_presence=TalentPresence.AVATAR_HIJAB_ID,
-        persona=PersonaStyle.ANTUSIAS,
+        persona=PersonaStyle.ENTHUSIASTIC,
         avatar_flow_tag="@hijab_saya",
         visual_notes="Pashmina krem kasual",
     )
@@ -189,7 +189,7 @@ def test_anti_hallucination_product_leg_lock_and_indonesian_avatar_lock():
 
 
 def test_enforces_visual_bible_specific_flow_actions_and_platform_terms():
-    assert "DILARANG memvisualisasikan produk yang sedang dipromosikan dalam keadaan rusak" in COMMERCIAL_DIRECTOR_SYSTEM_PROMPT
+    assert "NEVER show the promoted product broken" in COMMERCIAL_DIRECTOR_SYSTEM_PROMPT
 
     raw = build_offline_demo_blueprint(TalentSavedProfile(), scene_structure="6_scene")
     raw.scenes[0].flow_action = "WrongAction"
@@ -309,7 +309,7 @@ def test_affiliate_video_director_pro_skill_and_system_prompt():
         assert ref_p.is_file() and len(ref_p.read_text(encoding="utf-8").strip()) > 200
 
     assert "Affiliate Video Director Pro" in COMMERCIAL_DIRECTOR_SYSTEM_PROMPT
-    assert "maksimal 15 detik" in COMMERCIAL_DIRECTOR_SYSTEM_PROMPT
+    assert "maximum 15 seconds" in COMMERCIAL_DIRECTOR_SYSTEM_PROMPT
     for model_name in ("Omni", "Veo", "Nano Banana"):
         assert model_name not in COMMERCIAL_DIRECTOR_SYSTEM_PROMPT
     assert "Claim Ledger" in COMMERCIAL_DIRECTOR_SYSTEM_PROMPT
@@ -467,13 +467,13 @@ def test_resolve_default_tts_settings_matches_avatar_and_persona() -> None:
 
     male_antusias = TalentSavedProfile(
         talent_presence=TalentPresence.AVATAR_MALE_ID,
-        persona=PersonaStyle.ANTUSIAS,
+        persona=PersonaStyle.ENTHUSIASTIC,
     )
     assert resolve_default_tts_settings(male_antusias) == ("id-ID-ArdiNeural", "+10%")
 
     hijab_elegan = TalentSavedProfile(
         talent_presence=TalentPresence.AVATAR_HIJAB_ID,
-        persona=PersonaStyle.ELEGAN,
+        persona=PersonaStyle.ELEGANT,
     )
     assert resolve_default_tts_settings(hijab_elegan) == ("id-ID-GadisNeural", "+0%")
 

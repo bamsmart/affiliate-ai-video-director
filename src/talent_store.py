@@ -58,7 +58,7 @@ def _default_presets() -> list[TalentSavedProfile]:
             preset_id="avatar_pria_id",
             talent_name="Avatar Google Flow Saya (Pria Indonesia)",
             talent_presence=TalentPresence.AVATAR_MALE_ID,
-            persona=PersonaStyle.SANTAI,
+            persona=PersonaStyle.CASUAL,
             avatar_flow_tag="@me",
             visual_notes="Pria asli Indonesia rapi dengan kemeja kasual / kaos polos warna netral",
             location_mode=LocationLockMode.AUTO_CONTEXTUAL,
@@ -67,7 +67,7 @@ def _default_presets() -> list[TalentSavedProfile]:
             preset_id="avatar_wanita_id",
             talent_name="Avatar Google Flow Saya (Wanita Indonesia)",
             talent_presence=TalentPresence.AVATAR_FEMALE_ID,
-            persona=PersonaStyle.SANTAI,
+            persona=PersonaStyle.CASUAL,
             avatar_flow_tag="@me",
             visual_notes="Wanita asli Indonesia rapi dengan outfit kasual warna earth-tone",
             location_mode=LocationLockMode.AUTO_CONTEXTUAL,
@@ -76,7 +76,7 @@ def _default_presets() -> list[TalentSavedProfile]:
             preset_id="avatar_hijab_id",
             talent_name="Avatar Google Flow Saya (Hijab Indonesia)",
             talent_presence=TalentPresence.AVATAR_HIJAB_ID,
-            persona=PersonaStyle.ANTUSIAS,
+            persona=PersonaStyle.ENTHUSIASTIC,
             avatar_flow_tag="@me",
             visual_notes="Wanita asli Indonesia berhijab pashmina rapi warna earth-tone",
             location_mode=LocationLockMode.AUTO_CONTEXTUAL,
@@ -85,7 +85,7 @@ def _default_presets() -> list[TalentSavedProfile]:
             preset_id="broll_produk",
             talent_name="Tanpa Wajah / Fokus Produk Saja",
             talent_presence=TalentPresence.FACELESS_BROLL,
-            persona=PersonaStyle.SANTAI,
+            persona=PersonaStyle.CASUAL,
             avatar_flow_tag="",
             visual_notes="Fokus produk tajam dan interaksi tangan berkulit khas Indonesia tanpa menampilkan wajah",
             location_mode=LocationLockMode.AUTO_CONTEXTUAL,
@@ -145,6 +145,9 @@ def save_talent_profile(
     profile_dir: str | Path = "profile",
 ) -> TalentSavedProfile:
     """Upsert `profile` inside the preset collection and set it as active."""
+    # Rebuild from plain data: after Streamlit hot-reloads src.schemas, a profile kept in
+    # session_state is an instance of the *old* class and pydantic rejects it as a list item.
+    profile = TalentSavedProfile.model_validate(profile.model_dump())
     col = load_preset_collection(profile_dir)
     preset_id = (
         profile.preset_id

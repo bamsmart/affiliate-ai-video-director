@@ -153,6 +153,30 @@ streamlit run app.py
 
 ---
 
+## 🔒 Versi PUBLIC vs Versi PRIVATE (Finalisasi Claude)
+
+| | Versi PUBLIC | Versi PRIVATE (default) |
+|---|---|---|
+| Cara aktif | Matikan toggle **Versi PRIVATE** di atas halaman, atau kunci dengan `APP_MODE=public` | Otomatis aktif (toggle menyala) |
+| Prompt per scene | Dari Gemini / OpenRouter, ditampilkan apa adanya | Prompt Gemini + tombol **Finalisasi dengan Claude** |
+| Biaya | API key Gemini/OpenRouter | Tambahan: kuota langganan Claude Pro/Max Anda |
+| Boleh di-deploy / dibagikan | Ya | **Tidak.** Hanya untuk laptop sendiri |
+
+Di atas halaman ada toggle **Versi PRIVATE (Finalisasi dengan Claude)** dan banner yang menunjukkan versi aktif. Kalau `APP_MODE=public` diisi (wajib di Streamlit Cloud), aplikasi dikunci ke PUBLIC dan toggle-nya disembunyikan.
+
+**Setup versi PRIVATE (sekali saja):**
+1. Install Claude Code: `npm install -g @anthropic-ai/claude-code`.
+2. Ketik `claude` di terminal, lalu login dengan akun Claude Anda (Pro/Max).
+3. Pastikan `APP_MODE` di `.env` kosong (bukan `public`), lalu jalankan `streamlit run app.py`.
+4. Setelah prompt Gemini jadi, klik **Finalisasi dengan Claude**.
+5. Pilih **Sumber suara VO**: *Suara AI di dalam prompt* (VO ikut di-generate Google Flow) atau *Rekam suara sendiri* (prompt hanya berisi ambience, naskah VO untuk direkam ditampilkan per scene). TikTok Shop Amerika sudah melarang suara AI di video belanja, jadi cek aturan Indonesia terbaru sebelum produksi besar.
+
+Cara kerjanya: aplikasi menjalankan `claude -p --output-format json` di laptop Anda dengan skill `src/skills/flow_prompt_enhancer.md`. Hasilnya dicek otomatis (budget kata VO, durasi valid per model, tag `@ProductAuthority`, VO sama persis di dalam prompt). Kalau ada yang gagal, Claude diminta memperbaiki sekali lagi. Hasil final disimpan ke `projects/<project>/flow_prompts_claude.md` dan `.json`.
+
+Model default untuk finalisasi adalah **Claude Opus 5.5** (`claude-opus-5-5`), ditambah referensi `category-playbook`, `veo-flow-production`, dan `policy-antiban` dari skill director. Ganti lewat `CLAUDE_MODEL` di `.env` (misalnya `sonnet`) kalau paketmu belum mendukung Opus di Claude Code.
+
+Catatan: variabel `ANTHROPIC_API_KEY` sengaja tidak diteruskan ke Claude Code, jadi pemakaiannya selalu memotong kuota langganan, bukan saldo API. Kalau Claude Code belum terinstal, belum login, atau kuota habis, aplikasi menampilkan alasannya dan prompt Gemini tetap bisa dipakai.
+
 ## FAQ, Troubleshooting & Glosarium Singkat
 
 - **Error HTTP `429` / `404` pada Gemini:** Router otomatis beralih ke model cadangan (`gemini-3.6-flash`, `gemini-3.1-flash-lite`) atau OpenRouter, serta menampilkan *badge* peringatan bila jatuh ke model `:free` kecil.

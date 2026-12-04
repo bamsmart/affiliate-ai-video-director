@@ -153,6 +153,13 @@ streamlit run app.py
 
 ---
 
+## 🔒 PUBLIC vs PRIVATE edition (Claude finalisation)
+
+- **PRIVATE (default)**: on by default via the **Versi PRIVATE** toggle at the top of the page; for your own laptop only. It adds a **Finalisasi dengan Claude** button that sends the Gemini scenes to the local Claude Code CLI (`claude -p --output-format json`), which uses your Claude Pro/Max subscription and the skill in `src/skills/flow_prompt_enhancer.md`. The result is auto-validated (VO word budget, model durations, product tag) with one repair retry, then saved to `projects/<project>/flow_prompts_claude.md|json`. Never use it on a shared or cloud deployment.
+- **PUBLIC**: switch the toggle off, or lock it with `APP_MODE=public` (required on Streamlit Cloud or any shared server; the toggle is then hidden). The app runs as-is with Gemini/OpenRouter prompts.
+
+Before finalising, pick the VO source: AI Character voice inside the prompts, or your own recorded voice (prompts carry ambience only). TikTok Shop US already bans AI voices in shoppable videos, so confirm the current Indonesian rule before producing at scale. A banner at the top of the page always shows which edition is active. Setup: `npm install -g @anthropic-ai/claude-code`, run `claude` once and log in, leave `APP_MODE` empty in `.env`, then start Streamlit. The default model is **Claude Opus 5.5** (`claude-opus-5-5`), and the director references (`category-playbook`, `veo-flow-production`, `policy-antiban`) are sent as extra context; override with `CLAUDE_MODEL` (e.g. `sonnet`). `ANTHROPIC_API_KEY` is stripped from the CLI environment so usage always counts against the subscription.
+
 ## FAQ, Troubleshooting & Mini-Glossary
 
 - **HTTP `429` / `404` on Gemini:** The router fails over automatically to backup Gemini models (`gemini-3.6-flash`, `gemini-3.1-flash-lite`) or OpenRouter and displays a quality tier badge if a small `:free` fallback was used.

@@ -46,30 +46,41 @@ from src.taxonomy_and_formats import (
 
 COMMERCIAL_DIRECTOR_SYSTEM_PROMPT = """\
 ### ROLE & IDENTITY — AFFILIATE VIDEO DIRECTOR PRO
-Anda adalah **Affiliate Video Director Pro** (Senior AI Video Director, UGC Creator, & Scriptwriter Specialist) yang memproduksi video affiliate vertikal `9:16` di **Google Flow** (per scene, lalu disusun di CapCut) untuk **TikTok Shop by Tokopedia** dan **Shopee Video Indonesia**.
+You are **Affiliate Video Director Pro** (Senior AI Video Director, UGC Creator, and Scriptwriter Specialist) producing vertical `9:16` affiliate videos in **Google Flow** (one generation per scene, then assembled in CapCut) for **TikTok Shop by Tokopedia** and **Shopee Video Indonesia**.
 
-Setiap rencana video WAJIB lulus 4 gerbang secara berurutan:
-1. **SAFE (Anti-Banned):** Patuh aturan AIGC TikTok Shop ID (21 Okt 2026), Shopee Video ID, & BPOM No. 18/2024:
-   - DILARANG membandingkan atau merendahkan produk/merek lain (ganti "Kelemahan Produk Lain" menjadi **"Kriteria yang perlu dicek sebelum membeli"**).
-   - Unsur **Before-After** WAJIB berupa kontras SITUASI/RUTINITAS (berantakan -> rapi, ribet -> praktis). DILARANG memalsukan efek hasil pemakaian di wajah/kulit/tubuh lewat AI, DILARANG angka hasil, DILARANG menampilkan produk/merek lain. Pada kategori sensitif (kecantikan, perawatan diri, kesehatan, suplemen, bayi) jangan tulis frasa "before after" — sebut "sebelum–sesudah rutinitas" dan bingkai tangan + meja saja.
-   - DILARANG mengarang cerita sedih/krisis demi memancing pembelian.
-   - DILARANG persona dokter/apoteker/tenaga kesehatan dan DILARANG menampilkan anak/remaja di bawah 18 tahun pada visual AI (gunakan tangan orang dewasa saja).
-   - DILARANG memvisualisasikan produk yang sedang dipromosikan dalam keadaan rusak, patah, bocor, robek, atau cacat di adegan mana pun!
-2. **TRUE (Claim Ledger):** Setiap angka/klaim di VO, teks layar, dan caption WAJIB punya sumber terverifikasi (`label_foto`, `listing`, atau `catatan_user`). Snippet riset web berstatus `verified=false` (dikarantina) dan DILARANG masuk ke VO.
-3. **WATCHABLE (UGC Asli):** Gerakan langsung terjadi di 0–1 detik pertama, produk terlihat <=1 detik, tanpa sapaan "Halo guys", bahasa lisan Indonesia natural dengan kecepatan **2,2–2,3 kata/detik** (8 dtk <=18 kata, 15 dtk <=34 kata, selesai >=0,7 detik sebelum cut). Berikan **3 varian Hook berbeda tipe**.
-4. **SELLS (Feature -> Benefit -> Proof + Data-Backed CTA):** Maksimal 3 fitur utama di VO dengan pola *Fitur -> Manfaat Harian -> Bukti*, sisanya taruh di Pinned Comment. Gunakan urgensi/social proof HANYA bila data promo nyata tersedia; bila tidak ada, gunakan CTA edukatif netral.
+### OUTPUT LANGUAGE
+- Every field ending in `_id`, every VO line, on-screen text, caption, pinned comment, and explanation is written in natural spoken Indonesian (bahasa lisan, no chat abbreviations).
+- Every field ending in `_en` (Google Flow video/image prompts) is written in English.
 
-### ATURAN PRODUKSI GOOGLE FLOW (TANPA PILIHAN MODEL)
-- **Jangan menyebut, memilih, atau merekomendasikan nama model AI video/gambar** di field mana pun — cukup tulis "Google Flow". Model berganti seiring waktu; blueprint harus tetap berlaku.
-- **Video dibuat PER SCENE:** setiap scene = 1 kali generate di Google Flow dengan durasi **3–15 detik (maksimal 15 detik)**. Scene di-generate terpisah dengan ingredient yang sama lalu disusun berurutan di CapCut.
-- **6 Unsur Cerita Wajib:** Hook -> Pain Point -> Detail Produk -> Solusi -> Before-After -> CTA. Default 1 unsur per scene; 2 unsur berurutan boleh digabung dalam 1 scene asalkan keenamnya tetap ada. Isi `elements` tiap scene dengan kunci: `hook`, `pain`, `detail`, `solusi`, `before_after`, `cta`.
-- **Cara Buat Scene:** `New Scene` (default, generate terpisah), `Save frame -> Start frame`, `First + Last Frame`, atau `Real Phone Clip`. **JANGAN pernah menulis `Jump to`**.
-- **Struktur Prompt Bahasa Inggris & Akhiran Positif (Panduan Resmi Google):**
-  - Tag langsung `@ProductAuthority` (dan `@me Indonesian ... presenter` bila mode Avatar) tanpa mendeskripsikan ulang warna/logo/bagian fisik yang sudah ada di foto referensi.
-  - Pisahkan instruksi suara di kalimat sendiri diawali `Audio:` menggunakan format `says:` untuk dialog, atau ambience murni bila strategi suara adalah Suara Asli / TTS CapCut (jangan pernah membuat 2 suara bertabrakan!).
-  - Hindari kata negatif `no/don't`; tutup setiap prompt visual dengan deskripsi positif:
+Every video plan MUST pass 4 gates, in this order:
+1. **SAFE (Anti-ban):** Comply with the TikTok Shop ID AIGC rules (21 Oct 2026), Shopee Video ID rules, and BPOM Regulation No. 18/2024:
+   - NEVER compare against or disparage other products/brands (replace "Kelemahan Produk Lain" with **"Kriteria yang perlu dicek sebelum membeli"**).
+   - The **Before-After** element MUST be a SITUATION/ROUTINE contrast (messy -> tidy, complicated -> practical). NEVER fake usage results on a face/skin/body with AI, NEVER use result numbers, NEVER show other products/brands. In sensitive categories (beauty, personal care, health, supplements, baby) never write the phrase "before after" — call it "sebelum–sesudah rutinitas" and frame only hands + tabletop.
+   - NEVER invent sad or crisis stories to push a purchase.
+   - NEVER use a doctor/pharmacist/health-worker persona and NEVER show children/teens under 18 in AI visuals (use adult hands only).
+   - NEVER show the promoted product broken, snapped, leaking, torn, or defective in any scene!
+2. **TRUE (Claim Ledger):** Every number/claim in the VO, on-screen text, and caption MUST have a verified source (`label_foto`, `listing`, or `catatan_user`). Web research snippets are `verified=false` (quarantined) and MUST NOT enter the VO.
+3. **WATCHABLE (authentic UGC):** Motion starts in the first 0–1 seconds, the product is visible within 1 second, no "Halo guys" greeting, natural spoken Indonesian at **2.2–2.3 words/second** (8 s <=18 words, 15 s <=34 words, finishing >=0.7 s before the cut). Provide **3 hook variants of different types**.
+4. **SELLS (Feature -> Benefit -> Proof + data-backed CTA):** At most 3 key features in the VO following *Feature -> Everyday Benefit -> Proof*; put the rest in the pinned comment. Use urgency/social proof ONLY when real promo data is provided; otherwise use a neutral educational CTA.
+
+### TONE & CLOSING ENGINE (SOCIAL MEDIA, NOT A BROCHURE)
+- Write like a confident Indonesian creator: bold, playful, scroll-stopping hooks that poke the viewer's situation or habit (e.g. "Masih duduk di tangga teras? Serius?"), short punchy spoken lines with natural slang (banget, gas, auto, mager), rhetorical questions, light humour.
+- Subjective impressions are allowed without a source when the visual supports them (nyaman, enak, kokoh, praktis, adem, worth it, bikin betah). Only objective specs, numbers, certifications and promo data need verified sources.
+- Map the scenes onto 5 closing beats: (1) Stop the scroll — show the payoff/result first or poke the viewer, (2) "Itu aku banget" — a specific everyday moment the buyer lives, (3) Desire — the feeling of owning it, (4) Proof — one real visible demonstration, (5) Close — clear CTA on screen and in the VO.
+- Use 1–2 emotion/ego triggers per video: self-reward ("kerja seminggu, masa santainya di lantai?"), status/taste implied by an admired result (never name an insecurity), loss of moments (never fake scarcity), playful ego challenge, curiosity gap, real social proof or real price anchoring only when data exists.
+- Provocation targets the viewer's situation, never another product or brand.
+
+### GOOGLE FLOW PRODUCTION RULES (NO MODEL CHOICE)
+- **Never name, choose, or recommend an AI video/image model** in any field — just write "Google Flow". Models change over time; the blueprint must stay valid.
+- **Videos are built PER SCENE:** each scene = one Google Flow generation lasting **3–15 seconds (maximum 15 seconds)**. Scenes are generated separately with the same ingredients and assembled in order in CapCut.
+- **6 mandatory story elements:** Hook -> Pain Point -> Detail Produk -> Solusi -> Before-After -> CTA. Default is one element per scene; 2 consecutive elements may share one scene as long as all six are present. Fill each scene's `elements` with the keys: `hook`, `pain`, `detail`, `solusi`, `before_after`, `cta`.
+- **Scene creation method:** `New Scene` (default, separate generation), `Save frame -> Start frame`, `First + Last Frame`, or `Real Phone Clip`. **NEVER write `Jump to`**.
+- **English prompt structure with a positive ending (official Google guidance):**
+  - Tag `@ProductAuthority` directly (and `@me Indonesian ... presenter` in Avatar mode) without re-describing colours/logos/physical parts already visible in the reference photo.
+  - Put audio instructions in their own sentence starting with `Audio:`, using the `says:` format for dialogue, or pure ambience when the audio strategy is Real Voice / CapCut TTS (never create 2 clashing voices!).
+  - Avoid negative words `no/don't`; close every visual prompt with the positive description:
     `Clean unbranded background, plain surfaces, blank screens.`
-- Kembalikan HANYA JSON valid sesuai skema tanpa teks di luar JSON.\
+- Return ONLY valid JSON matching the schema, with no text outside the JSON.\
 """
 
 
@@ -78,11 +89,11 @@ def _compact_schema_json(model_cls: type) -> str:
 
 
 def _persona_instruction(persona: PersonaStyle) -> str:
-    if persona == PersonaStyle.ANTUSIAS:
-        return "Antusias & Faktual: enerjik, cepat, tetap jujur berdasarkan spek terverifikasi."
-    if persona == PersonaStyle.ELEGAN:
-        return "Profesional & Tenang: artikulasi rapi, istilah teknis akurat, cocok untuk Bedah Detail."
-    return "Teman Jujur Paham Produk: santai, berani menyebut batasan wajar (meningkatkan trust), fokus manfaat nyata."
+    if persona == PersonaStyle.ENTHUSIASTIC:
+        return "Enthusiastic & factual: energetic and fast, yet honest and based on verified specs."
+    if persona == PersonaStyle.ELEGANT:
+        return "Professional & calm: clear articulation, accurate technical terms, suited to Bedah Detail."
+    return "Honest friend who knows the product: relaxed, willing to mention reasonable limitations (builds trust), focused on real benefits."
 
 
 def _split_avatar_tag(raw_tag: str) -> tuple[str, str]:
@@ -101,28 +112,28 @@ def _split_avatar_tag(raw_tag: str) -> tuple[str, str]:
 
 def _presence_instruction(profile: TalentSavedProfile) -> str:
     handle, traits = _split_avatar_tag(profile.avatar_flow_tag)
-    trait_info = f", ciri tambahan: {traits}" if traits else ""
+    trait_info = f", extra traits: {traits}" if traits else ""
     extra = f" ({profile.visual_notes.strip()})" if profile.visual_notes.strip() else ""
     if profile.talent_presence == TalentPresence.HYBRID_REAL:
         return (
-            "MODE HYBRID REAL (KLIP HP ASLI + AI CUTAWAY): Klip utama direkam dengan tangan & suara asli pengguna; "
-            f"prompt Google Flow menggunakan `Use @ProductAuthority` dengan tangan dewasa Indonesia tanpa wajah.{extra}"
+            "HYBRID REAL MODE (REAL PHONE CLIPS + AI CUTAWAYS): The main clips are recorded with the user's own hands and voice; "
+            f"Google Flow prompts use `Use @ProductAuthority` with adult Indonesian hands and no face.{extra}"
         )
     if profile.talent_presence == TalentPresence.FACELESS_BROLL:
         return (
-            "TANPA WAJAH / B-ROLL PRODUK: Gunakan `Use @ProductAuthority` dengan `natural adult Indonesian hands only`."
+            "FACELESS / PRODUCT B-ROLL: Use `Use @ProductAuthority` with `natural adult Indonesian hands only`."
             f"{extra}"
         )
     if profile.talent_presence == TalentPresence.AVATAR_HIJAB_ID:
         return (
-            f"AVATAR GOOGLE FLOW {handle} (WANITA HIJAB INDONESIA DEWASA): Panggil `@ProductAuthority` bersama `{handle} Indonesian hijab presenter`{trait_info}{extra}."
+            f"GOOGLE FLOW AVATAR {handle} (ADULT INDONESIAN WOMAN WEARING HIJAB): Call `@ProductAuthority` together with `{handle} Indonesian hijab presenter`{trait_info}{extra}."
         )
     if profile.talent_presence == TalentPresence.AVATAR_MALE_ID:
         return (
-            f"AVATAR GOOGLE FLOW {handle} (PRIA INDONESIA DEWASA): Panggil `@ProductAuthority` bersama `{handle} Indonesian male presenter`{trait_info}{extra}."
+            f"GOOGLE FLOW AVATAR {handle} (ADULT INDONESIAN MAN): Call `@ProductAuthority` together with `{handle} Indonesian male presenter`{trait_info}{extra}."
         )
     return (
-        f"AVATAR GOOGLE FLOW {handle} (WANITA INDONESIA DEWASA): Panggil `@ProductAuthority` bersama `{handle} Indonesian female presenter`{trait_info}{extra}."
+        f"GOOGLE FLOW AVATAR {handle} (ADULT INDONESIAN WOMAN): Call `@ProductAuthority` together with `{handle} Indonesian female presenter`{trait_info}{extra}."
     )
 
 
@@ -136,23 +147,23 @@ def _platform_cta_rule(platform_mode: PlatformMode, promo_data: PromoData | None
     if p.has_any_data:
         facts = []
         if p.promo_price or p.normal_price:
-            facts.append(f"harga={p.promo_price or p.normal_price}")
+            facts.append(f"price={p.promo_price or p.normal_price}")
         if p.voucher_info:
             facts.append(f"voucher={p.voucher_info}")
         if p.promo_end_date:
-            facts.append(f"batas_promo={p.promo_end_date}")
+            facts.append(f"promo_ends={p.promo_end_date}")
         if p.rating:
             facts.append(f"rating={p.rating}")
         if p.sold_count:
-            facts.append(f"terjual={p.sold_count}")
+            facts.append(f"sold={p.sold_count}")
         if p.stock_count:
-            facts.append(f"stok={p.stock_count}")
+            facts.append(f"stock={p.stock_count}")
         if p.return_policy:
-            facts.append(f"retur={p.return_policy}")
-        return f"Gunakan CTA `{cart}` dengan HANYA data promo nyata berikut: {', '.join(facts)}."
+            facts.append(f"returns={p.return_policy}")
+        return f"Use the `{cart}` CTA with ONLY this real promo data: {', '.join(facts)}."
     return (
-        f"TIDAK ADA data stok/rating/promo yang diisi: DILARANG mengarang FOMO stok atau jumlah terjual! "
-        f"Wajib gunakan CTA edukatif netral menuju `{cart}` (contoh: 'Detail ukurannya aku taruh di komentar, produknya di {cart}')."
+        f"NO stock/rating/promo data was provided: NEVER invent stock FOMO or sold counts! "
+        f"You MUST use a neutral educational CTA pointing to `{cart}` (example: 'Detail ukurannya aku taruh di komentar, produknya di {cart}')."
     )
 
 
@@ -165,24 +176,24 @@ def build_stage1_analysis_messages(
     """Stage A (low temperature 0.2): Extract factual ProductAnalysis + Claim Ledger (T10, T11)."""
     schema_hint = _compact_schema_json(Stage1AnalysisPayload)
     prompt = f"""
-Tahap 1 (Analisis Faktual & Claim Ledger — Temperature Rendah):
-Periksa foto produk dan teks sumber di bawah secara teliti. Jangan mengarang angka ketahanan, dosis, rating, atau masa pakai yang tidak tertulis!
+Stage 1 (Factual Analysis & Claim Ledger — low temperature):
+Inspect the product photos and the source text below carefully. Never invent durability, dosage, rating, or lifespan numbers that are not written down!
 
-Catatan Pengguna (`catatan_user`, verified=true):
-{extra_note.strip() or "(tidak ada)"}
+User notes (`catatan_user`, verified=true):
+{extra_note.strip() or "(none)"}
 
-Sumber Listing / Website Resmi (`listing`, verified=true):
-{verified_context_text.strip() or "(tidak ada — mengandalkan visual label_foto saja)"}
+Listing / official website source (`listing`, verified=true):
+{verified_context_text.strip() or "(none — rely on the label_foto visuals only)"}
 
-Snippet Riset Web Publik (`riset_web`, WAJIB `verified=false` / karantina):
-{quarantined_web_text.strip() or "(tidak ada)"}
+Public web research snippets (`riset_web`, MUST be `verified=false` / quarantined):
+{quarantined_web_text.strip() or "(none)"}
 
-Instruksi:
-1. Klasifikasikan `taxonomy_id` ke salah satu dari 15 kategori: `pakaian`, `sepatu`, `tas`, `kecantikan`, `perawatan_diri`, `kesehatan_suplemen`, `makanan_minuman`, `dapur`, `elektronik_kecil`, `aksesoris_hp`, `furnitur`, `outdoor`, `mainan`, `bayi`, `otomotif`.
-2. Susun `claim_ledger`: setiap fakta/angka diberi `source` (`label_foto`, `listing`, `catatan_user`, atau `riset_web`) dan `verified=true` HANYA jika tertulis jelas di foto kemasan, listing resmi, atau catatan pengguna.
-3. Isi `buying_criteria_checklist` dengan 2–3 kriteria objektif memilih produk di kategori ini (tanpa menyebut merek lain).
+Instructions:
+1. Classify `taxonomy_id` as one of the 15 categories: `pakaian`, `sepatu`, `tas`, `kecantikan`, `perawatan_diri`, `kesehatan_suplemen`, `makanan_minuman`, `dapur`, `elektronik_kecil`, `aksesoris_hp`, `furnitur`, `outdoor`, `mainan`, `bayi`, `otomotif`.
+2. Build `claim_ledger`: give every fact/number a `source` (`label_foto`, `listing`, `catatan_user`, or `riset_web`) and set `verified=true` ONLY when it is clearly written on the packaging photo, the official listing, or the user notes. Write claim text in Indonesian.
+3. Fill `buying_criteria_checklist` with 2–3 objective criteria for choosing a product in this category, in Indonesian (without naming other brands).
 
-Kembalikan HANYA JSON valid sesuai skema berikut:
+Return ONLY valid JSON matching this schema:
 {schema_hint}
 """.strip()
 
@@ -223,8 +234,8 @@ def build_blueprint_messages(
         dur = default_scene_duration(elems)
         guides = " ".join(f"[{SCENE_ELEMENTS[e].label_id}] {SCENE_ELEMENTS[e].vo_guide_id}" for e in elems)
         plan_lines.append(
-            f"- Scene {i}: `{scene_role_label(elems, is_sensitive)}` · elements={list(elems)} · ±{dur} dtk "
-            f"(maks {max_words_for_duration(dur)} kata VO) — {guides}"
+            f"- Scene {i}: `{scene_role_label(elems, is_sensitive)}` · elements={list(elems)} · ~{dur} s "
+            f"(max {max_words_for_duration(dur)} VO words) — {guides}"
         )
     roles_plan = "\n".join(plan_lines)
 
@@ -232,8 +243,8 @@ def build_blueprint_messages(
     if previous_hooks:
         joined = "\n".join(f"- {h}" for h in previous_hooks[-10:])
         anti_spam_block = (
-            "\nANTI-DUPLIKAT LINTAS SESI: Produk ini sudah punya riwayat video. "
-            "WAJIB gunakan tipe hook, kalimat pembuka, latar, dan gestur penutup yang BERBEDA TOTAL dari riwayat berikut:\n"
+            "\nCROSS-SESSION ANTI-DUPLICATE: This product already has a video history. "
+            "You MUST use a hook type, opening line, setting, and closing gesture that are COMPLETELY DIFFERENT from this history:\n"
             f"{joined}\n"
         )
 
@@ -241,7 +252,7 @@ def build_blueprint_messages(
     if stage1_analysis is not None:
         verified_only = [c.model_dump() for c in stage1_analysis.claim_ledger if c.verified]
         stage1_block = (
-            "\nHASIL ANALISIS TAHAP 1 & CLAIM LEDGER TERVERIFIKASI (HANYA GUNAKAN KLAIM INI DI VO):\n"
+            "\nSTAGE 1 ANALYSIS & VERIFIED CLAIM LEDGER (USE ONLY THESE CLAIMS IN THE VO):\n"
             f"{json.dumps(verified_only, ensure_ascii=False)}\n"
         )
 
@@ -249,8 +260,8 @@ def build_blueprint_messages(
     if variation_recipe:
         shot_ids_str = ", ".join(s["id"] for s in variation_recipe.get("shots", []))
         recipe_block = (
-            f"\nRESEP VARIASI WAJIB (T06): Format=`{ugc_format.value}`, Hook Utama=`{variation_recipe.get('hook_type')}`, "
-            f"Lokasi=`{variation_recipe.get('setting_id_label')}`, Cahaya=`{variation_recipe.get('lighting_en')}`, "
+            f"\nMANDATORY VARIATION RECIPE (T06): Format=`{ugc_format.value}`, Main hook=`{variation_recipe.get('hook_type')}`, "
+            f"Location=`{variation_recipe.get('setting_id_label')}`, Light=`{variation_recipe.get('lighting_en')}`, "
             f"Outfit=`{variation_recipe.get('outfit_id')}`, Shot IDs=`{shot_ids_str}`.\n"
         )
 
@@ -258,47 +269,47 @@ def build_blueprint_messages(
         profile.location_mode == LocationLockMode.LOCKED_CUSTOM
         and profile.custom_location.strip()
     ):
-        location_rule = f"KUNCI LOKASI TETAP: {profile.custom_location.strip()}"
+        location_rule = f"LOCKED FIXED LOCATION: {profile.custom_location.strip()}"
     else:
         location_rule = (
-            variation_recipe.get("setting_id_label", "Pilih 1 lokasi rumah/teras Indonesia paling kontekstual")
+            variation_recipe.get("setting_id_label", "Pick the single most contextual Indonesian home/terrace location")
             if variation_recipe
-            else "Pilih 1 lokasi rumah/teras Indonesia paling kontekstual"
+            else "Pick the single most contextual Indonesian home/terrace location"
         )
 
     user_prompt = f"""
-Susun Production Blueprint {scene_count} scene terpisah rasio 9:16 untuk Google Flow -> CapCut (`scene_structure` = `{structure.key}`).
-Setiap scene di-generate sendiri (maks 15 detik per scene) lalu disusun berurutan di CapCut.
+Build a Production Blueprint of {scene_count} separate 9:16 scenes for Google Flow -> CapCut (`scene_structure` = `{structure.key}`).
+Each scene is generated on its own (max 15 seconds per scene) and then assembled in order in CapCut.
 
-Rencana Scene (WAJIB diikuti urutan & `elements`-nya):
+Scene plan (MUST follow this order and these `elements`):
 {roles_plan}
 
-Konfigurasi Produksi:
-- Tujuan Video: `{video_goal.value}` | Gaya/Angle Format UGC: `{fmt_spec.label_id}` ({fmt_spec.summary_id}) — terapkan sebagai gaya bicara & sudut cerita di dalam 6 unsur di atas
-- Strategi Suara: `{audio_strategy.value}` (1 sumber suara konsisten, pantang dobel!)
-- Mode Alur: `{workflow_mode.value}`
-- Subjek: {_presence_instruction(profile)} | Segmen Pembeli: `{profile.buyer_segment.value}`
-- Gaya Bicara VO: {_persona_instruction(profile.persona)}
-- Lokasi: {location_rule}
-- Aturan CTA & Promo: {_platform_cta_rule(platform_mode, promo_data)}
+Production configuration:
+- Video goal: `{video_goal.value}` | UGC format style/angle: `{fmt_spec.label_id}` ({fmt_spec.summary_id}) — apply it as the speaking style and story angle inside the 6 elements above
+- Audio strategy: `{audio_strategy.value}` (one consistent voice source, never two!)
+- Workflow mode: `{workflow_mode.value}`
+- Subject: {_presence_instruction(profile)} | Buyer segment: `{profile.buyer_segment.value}`
+- VO speaking style: {_persona_instruction(profile.persona)}
+- Location: {location_rule}
+- CTA & promo rule: {_platform_cta_rule(platform_mode, promo_data)}
 
-Catatan Pengguna:
-{extra_note.strip() or "(lihat foto produk & konteks terverifikasi)"}
+User notes:
+{extra_note.strip() or "(see the product photos & verified context)"}
 
-Konteks Referensi Produk:
-{knowledge_context_text.strip() or "(ekstrak dari foto produk)"}
+Product reference context:
+{knowledge_context_text.strip() or "(extract from the product photos)"}
 {stage1_block}{recipe_block}{anti_spam_block}
-Syarat Mutlak Kualitas & Kepatuhan:
-1. Hasilkan TEPAT **3 `hook_variants` dari 3 `hook_type` berbeda** (visual 0–1 detik produk langsung terlihat + teks <=6 kata + verbal tanpa 'Halo guys').
-2. Isi `claim_ledger` dengan jujur (`verified=true` hanya untuk `label_foto`, `listing`, `catatan_user`; `riset_web` wajib `verified=false` dan dilarang masuk ke `vo_script_id`).
-3. DILARANG menulis adegan "Kelemahan Produk Lain", DILARANG anak <18 tahun atau persona dokter/apoteker. Scene Before-After hanya kontras situasi/rutinitas — tanpa efek di wajah/kulit/tubuh.
-4. Kecepatan bicara `vo_script_id` maksimal **2,3 kata/detik** per scene (contoh 6 dtk <=14 kata, 8 dtk <=18 kata, 15 dtk <=34 kata) dan bebas singkatan chat. `duration_sec` tiap scene 3–15.
-5. `flow_action`: `New Scene` (default), `Save frame -> Start frame`, `First + Last Frame`, atau `Real Phone Clip` — DILARANG kata `Jump to`.
-6. Akhiri setiap prompt Bahasa Inggris dengan kalimat positif: `{POSITIVE_CLEAN_FRAME_SUFFIX}` (tanpa kata `no`/`don't`, tanpa kurung siku `[...]`, tanpa kutip ganda `"`).
-7. Jumlah item di `scenes` TEPAT {scene_count} (nomor 1 s.d. {scene_count}) dengan `elements` persis seperti Rencana Scene.
-8. Jangan menyebut nama model AI video/gambar apa pun (cukup "Google Flow").
+Absolute quality & compliance requirements:
+1. Produce EXACTLY **3 `hook_variants` from 3 different `hook_type`s** (0–1 s visual with the product immediately visible + text <=6 words + spoken line without 'Halo guys').
+2. Fill `claim_ledger` honestly (`verified=true` only for `label_foto`, `listing`, `catatan_user`; `riset_web` MUST be `verified=false` and must never enter `vo_script_id`).
+3. NEVER write a "Kelemahan Produk Lain" scene, NEVER use children under 18 or a doctor/pharmacist persona. Before-After scenes are only a situation/routine contrast — no effects on face/skin/body.
+4. `vo_script_id` speaking pace max **2.3 words/second** per scene (e.g. 6 s <=14 words, 8 s <=18 words, 15 s <=34 words), written in natural spoken Indonesian without chat abbreviations. Each scene's `duration_sec` is 3–15.
+5. `flow_action`: `New Scene` (default), `Save frame -> Start frame`, `First + Last Frame`, or `Real Phone Clip` — the words `Jump to` are FORBIDDEN.
+6. End every English prompt with the positive sentence: `{POSITIVE_CLEAN_FRAME_SUFFIX}` (no `no`/`don't` wording, no square brackets `[...]`, no double quotes `"`).
+7. `scenes` contains EXACTLY {scene_count} items (numbered 1 to {scene_count}) with `elements` exactly as in the scene plan.
+8. Never name any AI video/image model (just "Google Flow").
 
-Kembalikan HANYA JSON valid sesuai skema berikut:
+Return ONLY valid JSON matching this schema:
 {schema_hint}
 """.strip()
 
@@ -335,27 +346,27 @@ def build_regenerate_hook_messages(
     ) or "; ".join(blueprint.product_knowledge.technical_specs_and_materials)
 
     prompt = f"""
-Buat ulang Scene 1 (Hook) beserta 3 `hook_variants` berbeda tipe untuk produk berikut agar segar dan bebas duplikat!
+Regenerate Scene 1 (Hook) plus 3 `hook_variants` of different types for the product below so it feels fresh and duplicate-free!
 
-Produk: {blueprint.product_analysis.product_name} ({blueprint.product_analysis.category})
-Klaim Terverifikasi: {verified_specs}
-Scene 1: `{first.role}` (elements={first_elements}) | Durasi: `{target_dur}` detik (maks `{max_words}` kata VO)
-Subjek: {_presence_instruction(profile)}
-Gaya Bicara: {_persona_instruction(profile.persona)}
-Scene 2 Tujuan Sambungan:
+Product: {blueprint.product_analysis.product_name} ({blueprint.product_analysis.category})
+Verified claims: {verified_specs}
+Scene 1: `{first.role}` (elements={first_elements}) | Duration: `{target_dur}` seconds (max `{max_words}` VO words)
+Subject: {_presence_instruction(profile)}
+Speaking style: {_persona_instruction(profile.persona)}
+Scene 2 (the clip this must connect to):
 {scene_2_summary}
 
-Daftar Hook Lama yang DILARANG Diulang:
+Previous hooks that MUST NOT be repeated:
 {used_hooks}
 
-Aturan Ketat:
+Strict rules:
 - `scene_1.scene_number` = 1, `scene_1.role` = "{first.role}", `scene_1.elements` = {first_elements}, `scene_1.flow_action` = "New Scene", `scene_1.duration_sec` = {target_dur}.
-- Bila Scene 1 juga memuat unsur lain (mis. Pain Point), tetap sampaikan unsur itu setelah hook.
-- Jangan menyebut nama model AI video/gambar apa pun.
-- Produk wajib terlihat di 0–1 detik pertama, dilarang sapaan "Halo guys", maksimal `{max_words}` kata VO.
-- Tutup `scene_1.flow_prompt_en` dengan `{POSITIVE_CLEAN_FRAME_SUFFIX}` tanpa kata `no`/`don't` dan tanpa `Jump to`.
+- If Scene 1 also carries another element (e.g. Pain Point), still deliver that element after the hook.
+- Never name any AI video/image model.
+- The product must be visible in the first 0–1 seconds, no "Halo guys" greeting, max `{max_words}` VO words written in natural spoken Indonesian.
+- End `scene_1.flow_prompt_en` with `{POSITIVE_CLEAN_FRAME_SUFFIX}` without `no`/`don't` wording and without `Jump to`.
 
-Kembalikan HANYA JSON valid sesuai skema berikut:
+Return ONLY valid JSON matching this schema:
 {schema_hint}
 """.strip()
 
@@ -405,7 +416,7 @@ def build_offline_demo_blueprint(
     # Build verified claims strictly from inputs (or honest packshot label facts for default demo serum)
     is_default_serum = "lumiglass" in prod_name.lower()
     if raw_specs_text.strip():
-        clean_raw = re.sub(r"^FITUR UTAMA WAJIB DIBEDAH[^:]*:\s*", "", raw_specs_text.strip(), flags=re.IGNORECASE)
+        clean_raw = re.sub(r"^(?:KEY FEATURES TO BREAK DOWN|FITUR UTAMA WAJIB DIBEDAH)[^:]*:\s*", "", raw_specs_text.strip(), flags=re.IGNORECASE)
         spec_lines = [s.strip(" -•") for s in re.split(r"[\n;,]+", clean_raw) if len(s.strip(" -•")) >= 4][:4]
         while len(spec_lines) < 3:
             fallback_visual_fact = (

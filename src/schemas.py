@@ -9,9 +9,9 @@ from pydantic import AliasChoices, BaseModel, Field, model_validator
 
 
 class PersonaStyle(str, Enum):
-    SANTAI = "Review Jujur Santai"
-    ANTUSIAS = "Racun Shopee Antusias"
-    ELEGAN = "Elegan / Profesional"
+    CASUAL = "Review Jujur Santai"
+    ENTHUSIASTIC = "Racun Shopee Antusias"
+    ELEGANT = "Elegan / Profesional"
 
 
 class TalentPresence(str, Enum):
@@ -110,16 +110,16 @@ class WorkflowMode(str, Enum):
 class PromoData(BaseModel):
     """Verified store promo, pricing, rating, stock, and return policy inputs (T15)."""
 
-    normal_price: str = Field(default="", description="Harga normal jika tercantum di etalase.")
-    promo_price: str = Field(default="", description="Harga promo nyata jika ada.")
-    voucher_info: str = Field(default="", description="Voucher toko/platform nyata (mis. diskon 10rb).")
-    promo_end_date: str = Field(default="", description="Batas waktu promo nyata (mis. sampai Minggu).")
-    rating: str = Field(default="", description="Rating nyata di listing (mis. 4.9).")
-    sold_count: str = Field(default="", description="Jumlah terjual nyata di listing (mis. 2.400 terjual).")
-    stock_count: str = Field(default="", description="Sisa stok nyata di etalase (mis. sisa 12 pcs).")
-    return_policy: str = Field(default="", description="Kebijakan retur/garansi resmi toko (mis. retur 7 hari).")
-    variants_info: str = Field(default="", description="Daftar varian nyata (mis. 3 warna: hitam, krem, hijau).")
-    lifespan_days: int = Field(default=0, ge=0, description="Estimasi hari masa pakai nyata untuk value math.")
+    normal_price: str = Field(default="", description="Regular price, if shown on the storefront.")
+    promo_price: str = Field(default="", description="Real promo price, if any.")
+    voucher_info: str = Field(default="", description="Real shop/platform voucher (e.g. diskon 10rb).")
+    promo_end_date: str = Field(default="", description="Real promo end date (e.g. sampai Minggu).")
+    rating: str = Field(default="", description="Real rating on the listing (e.g. 4.9).")
+    sold_count: str = Field(default="", description="Real sold count on the listing (e.g. 2.400 terjual).")
+    stock_count: str = Field(default="", description="Real remaining stock on the storefront (e.g. sisa 12 pcs).")
+    return_policy: str = Field(default="", description="Official shop return/warranty policy (e.g. retur 7 hari).")
+    variants_info: str = Field(default="", description="Real variant list (e.g. 3 warna: hitam, krem, hijau).")
+    lifespan_days: int = Field(default=0, ge=0, description="Real estimated days of use, for value math.")
 
     @property
     def has_urgency_data(self) -> bool:
@@ -163,15 +163,15 @@ class PromoData(BaseModel):
 class ClaimItem(BaseModel):
     """Source-attributed factual claim for Claim Ledger (T11)."""
 
-    text: str = Field(..., min_length=1, description="Pernyataan klaim/spesifikasi produk.")
+    text: str = Field(..., min_length=1, description="Product claim or specification statement (in Indonesian).")
     source: Literal["label_foto", "listing", "catatan_user", "riset_web"] = Field(
         default="listing",
-        description="Sumber klaim: label_foto, listing, catatan_user, atau riset_web.",
+        description="Claim source: label_foto, listing, catatan_user, or riset_web.",
     )
-    evidence: str = Field(default="", description="Kutipan bukti dari sumber.")
+    evidence: str = Field(default="", description="Evidence quote from the source.")
     verified: bool = Field(
         default=False,
-        description="True hanya bila berasal dari label_foto, listing resmi, atau catatan_user.",
+        description="True only when it comes from label_foto, the official listing, or catatan_user.",
     )
 
     @model_validator(mode="after")
@@ -188,17 +188,17 @@ class HookVariant(BaseModel):
     visual_hook_0_1s: str = Field(
         ...,
         min_length=1,
-        description="Gerakan visual di 0-1 detik pertama dengan produk langsung terlihat.",
+        description="Visual motion in the first 0-1 s with the product immediately visible.",
     )
     on_screen_text_id: str = Field(
         ...,
         min_length=1,
-        description="Teks hook <=6 kata di area safe-zone atas-tengah layar.",
+        description="Hook text in Indonesian, <=6 words, in the upper-middle safe zone of the screen.",
     )
     verbal_hook_id: str = Field(
         ...,
         min_length=1,
-        description="Kalimat pembuka verbal tanpa sapaan 'Halo guys'.",
+        description="Spoken opening line in Indonesian, without a 'Halo guys' greeting.",
     )
 
 
@@ -234,27 +234,27 @@ class TalentSavedProfile(BaseModel):
     preset_id: str = Field(default="avatar_pria_id")
     talent_name: str = Field(default="Avatar Google Flow Saya (Pria Indonesia)")
     talent_presence: TalentPresence = Field(default=TalentPresence.AVATAR_MALE_ID)
-    persona: PersonaStyle = Field(default=PersonaStyle.SANTAI)
+    persona: PersonaStyle = Field(default=PersonaStyle.CASUAL)
     avatar_flow_tag: str = Field(
         default="@me",
-        description="Tag avatar Google Flow (default '@me', bisa ditambah ciri singkat seperti '@me, berkacamata, kaos hitam').",
+        description="Google Flow avatar tag (default '@me'; short traits may be added, e.g. '@me, berkacamata, kaos hitam').",
     )
     visual_notes: str = Field(
         default="",
-        description="Catatan singkat outfit/tampilan konsisten (contoh: kemeja kasual rapi warna earth-tone).",
+        description="Short note on a consistent outfit/look (e.g. kemeja kasual rapi warna earth-tone).",
     )
     avatar_consent_verified: bool = Field(
         default=True,
-        description="Persetujuan eksplisit bahwa wajah avatar adalah wajah sendiri atau berizin tertulis (T04).",
+        description="Explicit consent that the avatar face is the user's own or used with written permission (T04).",
     )
     buyer_segment: BuyerSegment = Field(
         default=BuyerSegment.UMUM,
-        description="Segmen target pembeli untuk menyesuaikan kosakata, setting, dan outfit.",
+        description="Target buyer segment, used to adapt vocabulary, setting, and outfit.",
     )
     location_mode: LocationLockMode = Field(default=LocationLockMode.AUTO_CONTEXTUAL)
     custom_location: str = Field(
         default="",
-        description="Lokasi tetap jika location_mode = Kunci lokasi tetap.",
+        description="Fixed location when location_mode is the locked custom location.",
     )
     updated_at: str = Field(default="")
 
@@ -290,45 +290,45 @@ class ProductAnalysis(BaseModel):
     product_name: str = Field(
         ...,
         min_length=1,
-        description="Nama lengkap produk dan varian utama dalam Bahasa Indonesia.",
+        description="Full product name and main variant, in Indonesian.",
     )
     category: str = Field(
         default="Umum",
-        description="Kategori produk dari 15 taksonomi kategori (mis. Kecantikan, Pakaian, Kursi Outdoor, Dapur, Mainan).",
+        description="Product category from the 15-category taxonomy, in Indonesian (e.g. Kecantikan, Pakaian, Kursi Outdoor, Dapur, Mainan).",
     )
     taxonomy_id: str = Field(
         default="umum",
-        description="ID taksonomi kategori terstandar (pakaian, sepatu, tas, kecantikan, perawatan_diri, kesehatan_suplemen, makanan_minuman, dapur, elektronik_kecil, aksesoris_hp, furnitur, outdoor, mainan, bayi, otomotif).",
+        description="Standard category taxonomy ID (pakaian, sepatu, tas, kecantikan, perawatan_diri, kesehatan_suplemen, makanan_minuman, dapur, elektronik_kecil, aksesoris_hp, furnitur, outdoor, mainan, bayi, otomotif).",
     )
     price_or_promo: str = Field(
         default="",
-        description="Informasi harga atau promo nyata yang terverifikasi (kosongkan jika tidak ada).",
+        description="Verified real price or promo information (leave empty if none).",
     )
     usp: list[str] = Field(
         default_factory=list,
-        description="Daftar maksimal 3 keunggulan utama (Unique Selling Points) terverifikasi dalam Bahasa Indonesia.",
+        description="Up to 3 verified unique selling points, in Indonesian.",
     )
     pain_points: list[str] = Field(
         default_factory=list,
-        description="Daftar 2-3 masalah nyata atau kriteria penting sebelum membeli produk ini.",
+        description="2-3 real problems or key buying criteria for this product, in Indonesian.",
     )
     target_audience: str = Field(
         ...,
         min_length=1,
-        description="Deskripsi spesifik target pembeli produk di Indonesia.",
+        description="Specific description of the product's target buyer in Indonesia, in Indonesian.",
     )
     hook_angle: str = Field(
         ...,
         min_length=1,
-        description="Nama sudut pandang (angle) hook utama yang dipilih untuk menghentikan scroll.",
+        description="Name of the main hook angle chosen to stop the scroll.",
     )
     recommended_setting_id: str = Field(
         default="Ruang dalam rumah Indonesia yang terang dan rapi",
-        description="1 lokasi syuting kontekstual sesuai kategori produk dan segmen pembeli.",
+        description="One contextual shooting location that fits the product category and buyer segment.",
     )
     is_sensitive_category: bool = Field(
         default=False,
-        description="True jika produk termasuk kecantikan, perawatan diri, kesehatan/suplemen, makanan klaim kesehatan, atau bayi/anak.",
+        description="True if the product is beauty, personal care, health/supplement, food with health claims, or baby/children.",
     )
 
 
@@ -337,49 +337,49 @@ class ProductKnowledgeBrief(BaseModel):
 
     technical_specs_and_materials: list[str] = Field(
         default_factory=list,
-        description="Daftar 3-5 fakta teknis terverifikasi: bahan/material, komposisi, dimensi/kapasitas, atau mekanisme nyata.",
+        description="3-5 verified technical facts in Indonesian: material, composition, dimensions/capacity, or real mechanism.",
     )
     buying_criteria_checklist: list[str] = Field(
         default_factory=list,
-        description="2-3 kriteria penting yang wajib dicek pembeli sebelum membeli kategori produk ini (tanpa merendahkan merek lain).",
+        description="2-3 key criteria buyers should check before buying in this category, in Indonesian (without disparaging other brands).",
     )
     how_it_works_or_usage_tip: str = Field(
         default="",
-        description="Penjelasan Bahasa Indonesia tentang cara kerja produk atau tips pemakaian praktis.",
+        description="Explanation in Indonesian of how the product works or practical usage tips.",
     )
     honest_pros_and_ideal_buyer: str = Field(
         default="",
-        description="Ulasan jujur kelebihan nyata, batasan wajar, dan profil pembeli paling cocok.",
+        description="Honest review in Indonesian: real strengths, reasonable limitations, and best-fit buyer profile.",
     )
     top_buyer_objection_and_answer: str = Field(
         default="",
-        description="Objection Killer: 1 keraguan terbesar calon pembeli beserta jawaban faktual yang terverifikasi.",
+        description="Objection killer in Indonesian: the buyer's single biggest doubt plus a verified factual answer.",
     )
     competitor_differentiator_angle: str = Field(
         default="",
-        description="Nilai tambah edukatif ulasan video ini dibanding konten generik yang hanya membaca judul produk.",
+        description="Educational added value of this video review versus generic content that only reads the product title.",
     )
     pinned_comment_faq_id: str = Field(
         default="",
-        description="Teks Pinned Comment Bahasa Indonesia siap copy-paste berisi tabel ringkasan spek terverifikasi & FAQ.",
+        description="Copy-paste-ready pinned comment in Indonesian with a verified spec summary and FAQ.",
     )
 
 
 class FlowSetup(BaseModel):
     ingredients_checklist: list[str] = Field(
         default_factory=list,
-        description="Daftar referensi bersih yang diunggah ke menu Ingredients di Google Flow.",
+        description="Clean reference images to upload to the Ingredients menu in Google Flow.",
     )
     aspect_ratio: str = Field(
         default="9:16",
-        description="Rasio aspek video vertikal, selalu '9:16'.",
+        description="Vertical video aspect ratio, always '9:16'.",
     )
     exact_product_geometry_lock_en: str = Field(
         default=(
             "Reference @ProductAuthority checklist: exact silhouette, structural proportions, surface color, and original branding."
         ),
         min_length=1,
-        description="Checklist internal Product Authority untuk memastikan kesesuaian bentuk, warna, dan ukuran.",
+        description="Internal Product Authority checklist to keep shape, colour, and size accurate.",
     )
     clean_packshot_image_prompt_en: str = Field(
         validation_alias=AliasChoices("clean_packshot_image_prompt_en", "nano_banana_clean_packshot_prompt_en"),
@@ -387,7 +387,7 @@ class FlowSetup(BaseModel):
             "Clean uncropped studio packshot of @ProductAuthority centered on a plain neutral light gray surface, "
             "whole product including bottom base visible, soft even daylight. Clean unbranded background, plain surfaces, blank screens."
         ),
-        description="Prompt mode Gambar Google Flow (opsional) untuk membersihkan latar foto produk yang ramai sebelum dipakai sebagai @ProductAuthority.",
+        description="Optional Google Flow image-mode prompt (English) that cleans a busy product photo background before it is used as @ProductAuthority.",
     )
     start_to_end_prompt_en: str = Field(
         default=(
@@ -395,11 +395,11 @@ class FlowSetup(BaseModel):
             "Smooth ambient shift in warm daylight. Clean unbranded background, plain surfaces, blank screens."
         ),
         min_length=1,
-        description="Prompt Frames First + Last di Google Flow untuk perubahan kondisi produk secara presisi.",
+        description="Google Flow First + Last Frames prompt (English) for a precise product state change.",
     )
     storyboard_grid_layout: str = Field(
         default="2x2",
-        description="Tata letak Contact Sheet Grid untuk mode Gambar Google Flow ('2x2', '3x2', atau '3x3').",
+        description="Contact sheet grid layout for Google Flow image mode ('2x2', '3x2', or '3x3').",
     )
     storyboard_grid_prompt_en: str = Field(
         default=(
@@ -408,12 +408,12 @@ class FlowSetup(BaseModel):
             "Clean unbranded background, plain surfaces, blank screens."
         ),
         min_length=1,
-        description="Prompt Contact Sheet Grid Bahasa Inggris untuk mode Gambar Google Flow.",
+        description="Contact sheet grid prompt in English for Google Flow image mode.",
     )
     locked_visual_bible_en: str = Field(
         ...,
         min_length=1,
-        description="Arahan konsistensi lokasi, pencahayaan, dan rasio 9:16 sebagai acuan Master Frame.",
+        description="Consistency guidance for location, lighting, and the 9:16 ratio, used as the Master Frame reference.",
     )
 
 
@@ -426,70 +426,70 @@ def _normalize_legacy_flow_action(raw: Any) -> str:
 
 
 class FlowScene(BaseModel):
-    scene_number: int = Field(..., ge=1, description="Nomor urut klip/adegan dimulai dari 1.")
+    scene_number: int = Field(..., ge=1, description="Clip/scene sequence number, starting at 1.")
     role: str = Field(
         ...,
         min_length=1,
-        description="Label unsur scene, mis. 'Hook', 'Pain Point', 'Detail Produk', 'Solusi', 'Before-After', 'CTA', atau gabungan 'Hook + Pain Point'.",
+        description="Scene element label, e.g. 'Hook', 'Pain Point', 'Detail Produk', 'Solusi', 'Before-After', 'CTA', or a combination such as 'Hook + Pain Point'.",
     )
     elements: list[str] = Field(
         default_factory=list,
         description=(
-            "Unsur cerita yang dicakup scene ini (urut): 'hook', 'pain', 'detail', 'solusi', 'before_after', 'cta'. "
-            "Satu scene boleh menggabungkan 2 unsur berurutan, tetapi seluruh video wajib mencakup keenam unsur."
+            "Story elements covered by this scene (in order): 'hook', 'pain', 'detail', 'solusi', 'before_after', 'cta'. "
+            "One scene may combine 2 consecutive elements, but the whole video must cover all six."
         ),
     )
     flow_action: str = Field(
         default="New Scene",
         description=(
-            "Cara membuat scene ini di Google Flow: 'New Scene' (generate terpisah dengan ingredient yang sama), "
-            "'Save frame -> Start frame' (mulai dari frame terakhir scene sebelumnya), "
-            "'First + Last Frame' (kunci kondisi awal & akhir), atau 'Real Phone Clip' (rekam HP asli)."
+            "How to create this scene in Google Flow: 'New Scene' (separate generation with the same ingredients), "
+            "'Save frame -> Start frame' (start from the previous scene's last frame), "
+            "'First + Last Frame' (lock the start and end states), or 'Real Phone Clip' (real phone footage)."
         ),
     )
-    shot_id: str = Field(default="", description="ID shot dari shot_library.yaml untuk pelacakan variasi.")
+    shot_id: str = Field(default="", description="Shot ID from shot_library.yaml, used to track variation.")
     action_risk_level: Literal["low", "medium", "high"] = Field(
         default="low",
-        description="Tingkat risiko deformasi aksi fisik: low (aman AI), medium (First+Last Frame), high (rekam HP asli).",
+        description="Deformation risk of the physical action: low (AI-safe), medium (First+Last Frame), high (real phone footage).",
     )
     duration_sec: int = Field(
         default=6,
         ge=MIN_FLOW_SCENE_SEC,
         le=MAX_FLOW_SCENE_SEC,
-        description="Durasi scene 3-15 detik (batas 1 kali generate di Google Flow). Atur durasi yang sama saat generate.",
+        description="Scene duration of 3-15 seconds (the limit of one Google Flow generation). Use the same duration when generating.",
     )
     continuity_note: str = Field(
         ...,
         min_length=1,
-        description="Penjelasan Bahasa Indonesia bagaimana klip ini dirangkai di Scenebuilder / CapCut.",
+        description="Explanation in Indonesian of how this clip is joined in Scenebuilder / CapCut.",
     )
     keyframe_image_prompt_en: str = Field(
         default="",
-        description="Prompt gambar statis 9:16 untuk mode Gambar Google Flow (<= 40 kata).",
+        description="Static 9:16 image prompt in English for Google Flow image mode (<= 40 words).",
     )
     flow_prompt_en: str = Field(
         ...,
         min_length=1,
         description=(
-            "Prompt visual Google Flow ringkas berbasis tag @ProductAuthority (& @me jika Avatar), "
-            "diakhiri deskripsi positif 'Clean unbranded background, plain surfaces, blank screens.'"
+            "Concise English Google Flow visual prompt built on the @ProductAuthority tag (and @me in Avatar mode), "
+            "ending with the positive description 'Clean unbranded background, plain surfaces, blank screens.'"
         ),
     )
     flow_voice_prompt_en: str = Field(
         default="",
         description=(
-            "Prompt lengkap Google Flow (Subjek + Aksi + Latar + Kamera + Cahaya + kalimat Audio: terpisah sesuai AudioStrategy)."
+            "Full English Google Flow prompt (Subject + Action + Setting + Camera + Light + a separate Audio: sentence that follows the AudioStrategy)."
         ),
     )
     vo_script_id: str = Field(
         ...,
         min_length=1,
-        description="Kalimat naskah Voice Over Bahasa Indonesia lisan (<= 2.3 kata/detik, selesai >=0.7 detik sebelum cut).",
+        description="Spoken Indonesian voice-over line (<= 2.3 words/second, ending >= 0.7 s before the cut).",
     )
     on_screen_text_id: str = Field(
         ...,
         min_length=1,
-        description="Teks headline singkat Bahasa Indonesia maksimal 6 kata di safe-zone layar.",
+        description="Short on-screen headline in Indonesian, max 6 words, inside the safe zone.",
     )
 
     @model_validator(mode="before")
@@ -518,30 +518,30 @@ class CapCutFinishing(BaseModel):
     full_vo_script_id: str = Field(
         ...,
         min_length=1,
-        description="Gabungan utuh seluruh kalimat vo_script_id dari klip 1 sampai akhir dalam Bahasa Indonesia.",
+        description="Every vo_script_id line joined from clip 1 to the end, in Indonesian.",
     )
     bgm_vibe_suggestion: str = Field(
         ...,
         min_length=1,
-        description="Rekomendasi jenis musik latar (BGM 8-10% / -22dB) di CapCut.",
+        description="Background music recommendation for CapCut (BGM 8-10% / -22 dB), in Indonesian.",
     )
     pacing_tips: str = Field(
         ...,
         min_length=1,
-        description="Tips editing praktis di CapCut sesuai strategi audio, safe-zone, dan pemotongan jeda.",
+        description="Practical CapCut editing tips in Indonesian for the audio strategy, safe zone, and trimming dead air.",
     )
     shopee_caption_and_hashtags: str = Field(
         ...,
         min_length=1,
-        description="Caption edukatif & jujur untuk Shopee Video beserta 4-6 hashtag relevan tanpa spasi.",
+        description="Educational, honest Shopee Video caption in Indonesian with 4-6 relevant hashtags without spaces.",
     )
     tiktok_caption_and_hashtags: str = Field(
         default="",
-        description="Caption edukatif & jujur untuk TikTok Shop beserta 4-6 hashtag relevan tanpa spasi.",
+        description="Educational, honest TikTok Shop caption in Indonesian with 4-6 relevant hashtags without spaces.",
     )
     compliance_reminder: str = Field(
         default="Wajib aktifkan toggle 'Konten Dihasilkan AI' (Shopee Video) / label AI-generated (TikTok Shop) saat upload.",
-        description="Pengingat kepatuhan aktivasi label Konten AI.",
+        description="Compliance reminder to enable the AI-content label.",
     )
 
 
@@ -558,13 +558,13 @@ class BlueprintResponse(BaseModel):
 
     strategy_summary_id: str = Field(
         default="",
-        description="Ringkasan strategi 3-5 baris: goal, format UGC, segmen pembeli, angle, dan strategi audio.",
+        description="3-5 line strategy summary in Indonesian: goal, UGC format, buyer segment, angle, and audio strategy.",
     )
     video_goal: VideoGoal = Field(default=VideoGoal.FAST_SALES)
     ugc_format: UGCFormat = Field(default=UGCFormat.PROBLEM_SOLUTION)
     scene_structure: str = Field(
         default="6_scene",
-        description="Struktur scene: '6_scene' (1 unsur per scene), '4_scene', atau '3_scene' (unsur digabung).",
+        description="Scene structure: '6_scene' (one element per scene), '4_scene', or '3_scene' (combined elements).",
     )
     audio_strategy: AudioStrategy = Field(default=AudioStrategy.FLOW_DIALOGUE)
     product_analysis: ProductAnalysis
@@ -586,7 +586,7 @@ class RegeneratedHookPayload(BaseModel):
     hook_angle: str = Field(
         ...,
         min_length=1,
-        description="Nama sudut pandang (angle) hook baru yang berbeda dari sebelumnya.",
+        description="Name of the new hook angle, different from previous ones.",
     )
     hook_type: HookType = Field(default=HookType.CURIOSITY_GAP)
     hook_variants: list[HookVariant] = Field(default_factory=list)
@@ -594,7 +594,7 @@ class RegeneratedHookPayload(BaseModel):
     scene_2_continuity_note: str = Field(
         ...,
         min_length=1,
-        description="Penjelasan Bahasa Indonesia bagaimana klip 2 menyambung mulus dari akhir klip 1 yang baru.",
+        description="Explanation in Indonesian of how clip 2 joins smoothly after the end of the new clip 1.",
     )
 
 
@@ -607,7 +607,7 @@ class SavedBlueprintRecord(BaseModel):
     video_goal: VideoGoal = Field(default=VideoGoal.FAST_SALES)
     ugc_format: UGCFormat = Field(default=UGCFormat.PROBLEM_SOLUTION)
     scene_structure: str = Field(default="6_scene")
-    persona: str = Field(default=PersonaStyle.SANTAI.value)
+    persona: str = Field(default=PersonaStyle.CASUAL.value)
     talent_preset_name: str = Field(default="Avatar Google Flow Saya (Pria Indonesia)")
     model_used: str = Field(default="gemini:gemini-3.8-flash")
     quality_tier: str = Field(default="high")

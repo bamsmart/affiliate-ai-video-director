@@ -359,7 +359,7 @@ def search_public_web_snippets(query: str, timeout_sec: float = 5.0) -> str:
 def _split_atomic_claims(raw_text: str, max_items: int = 8) -> list[str]:
     if not raw_text or not raw_text.strip():
         return []
-    cleaned = re.sub(r"^FITUR UTAMA WAJIB DIBEDAH[^:]*:\s*", "", raw_text.strip(), flags=re.IGNORECASE)
+    cleaned = re.sub(r"^(?:KEY FEATURES TO BREAK DOWN|FITUR UTAMA WAJIB DIBEDAH)[^:]*:\s*", "", raw_text.strip(), flags=re.IGNORECASE)
     parts = re.split(r"[\n•;|]+|(?<=[.!?])\s+", cleaned)
     items: list[str] = []
     for p in parts:
@@ -520,14 +520,14 @@ def gather_product_knowledge_context(
 
     if raw_specs_text and raw_specs_text.strip():
         verified_blocks.append(
-            "=== [VERIFIED: LISTING/SPESIFIKASI TOKO] ===\n" + raw_specs_text.strip()[:4000]
+            "=== [VERIFIED: STORE LISTING / SPECIFICATIONS] ===\n" + raw_specs_text.strip()[:4000]
         )
         sources.append("Deskripsi/Spesifikasi Toko")
 
     if product_url and product_url.strip():
         url_text, msg = fetch_url_product_knowledge(product_url)
         if url_text:
-            verified_blocks.append(f"=== [VERIFIED: WEBSITE RESMI ({product_url.strip()})] ===\n{url_text}")
+            verified_blocks.append(f"=== [VERIFIED: OFFICIAL WEBSITE ({product_url.strip()})] ===\n{url_text}")
             sources.append(f"Website ({urllib.parse.urlparse(product_url.strip()).netloc})")
         elif msg:
             warnings.append(msg)
@@ -553,7 +553,7 @@ def gather_product_knowledge_context(
         web_snips = search_public_web_snippets(query_seed)
         if web_snips:
             quarantined_blocks.append(
-                f"=== [UNVERIFIED / KARANTINA RISET WEB ({query_seed}) — JANGAN MASUKKAN ANGKA/SPEK KE VO KECUALI ADA DI SUMBER VERIFIED] ===\n{web_snips}"
+                f"=== [UNVERIFIED / QUARANTINED WEB RESEARCH ({query_seed}) — NEVER PUT THESE NUMBERS/SPECS IN THE VO UNLESS A VERIFIED SOURCE HAS THEM] ===\n{web_snips}"
             )
             sources.append("Riset Web Publik (Karantina)")
 
