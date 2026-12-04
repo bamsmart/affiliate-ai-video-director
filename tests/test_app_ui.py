@@ -21,7 +21,12 @@ def test_app_has_only_product_uploader_and_supports_deep_7_scene_product_knowled
     assert len(at.file_uploader) == 2
     assert at.get_by_key("device_mode_select").value == "laptop"
     assert at.get_by_key("workflow_mode_select").value == "storyboard_first"
-    assert at.toggle(key="toggle_native_voice_default").value is True
+    # Simple 4-step form: technical options default to "auto" and are derived from the simple answers
+    assert at.get_by_key("video_style_select").value == "cepat"
+    assert at.get_by_key("talent_mode_select").value == "wajah"
+    assert at.get_by_key("platform_mode_select").value == "both"
+    assert at.get_by_key("scene_structure_select").value == "auto"
+    assert at.get_by_key("audio_strategy_select").value == "auto"
 
     # Switching between Laptop & Mobile layout modes works cleanly without widget collisions
     at.get_by_key("device_mode_select").set_value("mobile").run()
@@ -46,13 +51,14 @@ def test_app_has_only_product_uploader_and_supports_deep_7_scene_product_knowled
 
     at.text_area(key="input_raw_specs").set_value("5% Niacinamide + Ceramide NP, pH 5.5 water-based").run()
 
+    at.get_by_key("video_style_select").set_value("detail").run()
     at.button(key="btn_generate_blueprint").click().run()
     assert not at.exception
 
     record_3 = at.session_state["record"]
     assert record_3 is not None
-    # Default: 6 separate scenes (Hook, Pain, Detail, Solusi, Before-After, CTA), each its own <=15 s prompt
-    assert at.get_by_key("scene_structure_select").value == "6_scene"
+    # "Jelasin Detail" auto-derives 6 separate scenes (Hook, Pain, Detail, Solusi, Before-After, CTA)
+    assert at.get_by_key("scene_structure_select").value == "auto"
     rendered_codes = [c.value for c in at.code]
     assert len(record_3.blueprint.scenes) == 6
     for sc in record_3.blueprint.scenes:
@@ -107,6 +113,30 @@ def test_app_has_only_product_uploader_and_supports_deep_7_scene_product_knowled
     assert record_b.blueprint.scenes[0].role == "Hook + Pain Point"
     assert all(s.duration_sec <= 15 for s in record_b.blueprint.scenes)
     assert "keranjang kuning" in record_b.blueprint.scenes[-1].vo_script_id.lower()
+
+
+def test_simple_talent_choice_derives_audio_and_hides_face_inputs(tmp_path: Path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("APP_PIN", raising=False)
+    at = AppTest.from_file(APP_PATH, default_timeout=15).run()
+    assert not at.exception
+    at.selectbox(key="engine_mode").select("offline_demo").run()
+
+    # "Cuma tangan & produk": no face upload, no avatar tag, narrator dialogue stays in Flow
+    at.get_by_key("talent_mode_select").set_value("tangan").run()
+    assert not at.exception
+    assert len(at.file_uploader) == 1
+    assert at.session_state["talent_profile"].talent_presence.value.startswith("Tanpa Wajah")
+    assert at.session_state["talent_profile"].avatar_flow_tag == ""
+
+    # "Pakai video HP saya": Hybrid Real auto-switches to the user's own recorded voice
+    at.get_by_key("talent_mode_select").set_value("hp").run()
+    at.text_input(key="quick_product_name").set_value("LumiGlass Serum 30ml").run()
+    at.button(key="btn_generate_blueprint").click().run()
+    assert not at.exception
+    rec = at.session_state["record"]
+    assert rec.audio_strategy.value == "real_voice"
+    assert len(rec.blueprint.scenes) == 3  # "Jualan Cepat" default
 
 
 def test_cloud_pin_gate_blocks_until_correct_pin(tmp_path: Path, monkeypatch):

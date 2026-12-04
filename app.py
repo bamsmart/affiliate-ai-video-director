@@ -387,80 +387,153 @@ with st.expander(byok_title, expanded=needs_key_setup, icon=":material/key:"):
 active_gemini_key = get_gemini_api_key(override_gemini)
 active_or_key = get_openrouter_api_key(override_or)
 
-# ── Streamlined Input Card ───────────────────────────────────────────────────
+# ── Simple 4-Step Input Card ─────────────────────────────────────────────────
+# Pengguna awam cukup menjawab 4 pertanyaan. Semua setelan teknis (struktur scene,
+# format UGC, gaya bicara, strategi suara, mode alur) diturunkan otomatis dari
+# jawaban ini, dan hanya bisa diubah manual di "Pengaturan lanjutan".
+AUTO_OPT = "auto"
+
+VIDEO_STYLES: dict[str, dict] = {
+    "cepat": {
+        "label": "Jualan Cepat",
+        "desc": "Singkat & langsung ajak beli (3 scene)",
+        "goal": VideoGoal.FAST_SALES,
+        "structure": "3_scene",
+        "persona": PersonaStyle.ANTUSIAS,
+    },
+    "detail": {
+        "label": "Jelasin Detail",
+        "desc": "Bedah fitur & bahan lengkap (6 scene)",
+        "goal": VideoGoal.EXPLAIN_DETAILS,
+        "structure": "6_scene",
+        "persona": PersonaStyle.ELEGAN,
+    },
+    "santai": {
+        "label": "Review Santai",
+        "desc": "Gaya ngobrol natural ala UGC (4 scene)",
+        "goal": VideoGoal.AWARENESS_UGC,
+        "structure": "4_scene",
+        "persona": PersonaStyle.SANTAI,
+    },
+}
+
+TALENT_MODES: dict[str, str] = {
+    "wajah": "Wajah saya",
+    "tangan": "Cuma tangan & produk",
+    "hp": "Pakai video HP saya",
+}
+FACE_PRESENCES: dict[str, str] = {
+    TalentPresence.AVATAR_MALE_ID.value: "Pria",
+    TalentPresence.AVATAR_FEMALE_ID.value: "Wanita",
+    TalentPresence.AVATAR_HIJAB_ID.value: "Wanita berhijab",
+}
+
+
+def _talent_mode_from_presence(presence: TalentPresence) -> str:
+    if presence == TalentPresence.FACELESS_BROLL:
+        return "tangan"
+    if presence == TalentPresence.HYBRID_REAL:
+        return "hp"
+    return "wajah"
+
+
 with st.container(border=True):
-    if is_laptop_mode:
-        up_left, up_right = st.columns([1.15, 1.0], gap="medium")
-    else:
-        up_left = nullcontext()
-        up_right = nullcontext()
-
-    with up_left:
-        product_files = st.file_uploader(
-            "Foto produk bersih (1 packshot utuh, atau beberapa sudut terpisah — bebas watermark seller)",
-            type=["png", "jpg", "jpeg", "webp"],
-            accept_multiple_files=True,
-            key="product_uploader",
-        )
-        valid_uploads: list[tuple[str, bytes]] = []
-        if product_files:
-            if len(product_files) > MAX_UPLOAD_IMAGES:
+    # ── Langkah 1: Produk ────────────────────────────────────────────────────
+    st.markdown("#### 1. Produk apa yang mau dijual?")
+    product_files = st.file_uploader(
+        "Foto produk (boleh lebih dari 1 sudut, tanpa watermark toko)",
+        type=["png", "jpg", "jpeg", "webp"],
+        accept_multiple_files=True,
+        key="product_uploader",
+    )
+    valid_uploads: list[tuple[str, bytes]] = []
+    if product_files:
+        if len(product_files) > MAX_UPLOAD_IMAGES:
+            st.warning(
+                f"Maksimal {MAX_UPLOAD_IMAGES} foto produk yang diproses sekaligus.",
+                title="Batas jumlah foto",
+                icon=":material/photo_library:",
+            )
+        for pf in product_files[:MAX_UPLOAD_IMAGES]:
+            data = pf.getvalue()
+            if len(data) > MAX_IMAGE_BYTES:
                 st.warning(
-                    f"Maksimal {MAX_UPLOAD_IMAGES} gambar referensi produk yang diproses sekaligus.",
-                    title="Batas jumlah gambar",
-                    icon=":material/photo_library:",
+                    f"File `{pf.name}` melebihi 10 MB dan dilewati.",
+                    title="Ukuran file terlalu besar",
+                    icon=":material/warning:",
                 )
-            for pf in product_files[:MAX_UPLOAD_IMAGES]:
-                data = pf.getvalue()
-                if len(data) > MAX_IMAGE_BYTES:
-                    st.warning(
-                        f"File `{pf.name}` melebihi 10 MB dan dilewati.",
-                        title="Ukuran file terlalu besar",
-                        icon=":material/warning:",
-                    )
-                    continue
-                valid_uploads.append((pf.name, data))
+                continue
+            valid_uploads.append((pf.name, data))
 
-            if valid_uploads:
-                prev_cols = st.columns(min(4, len(valid_uploads)))
-                for idx, (_, img_data) in enumerate(valid_uploads[:4]):
-                    try:
-                        prev_cols[idx].image(
-                            img_data,
-                            width=88,
-                            alt=f"Gambar produk unggahan {idx + 1}",
-                        )
-                    except Exception:
-                        prev_cols[idx].caption("Pratinjau tidak tersedia")
-                if len(valid_uploads) >= 2:
-                    st.caption(
-                        f"{len(valid_uploads)} sudut diekspor sebagai **file referensi terpisah** (tidak digabung menjadi 1 lembar agar AI tidak memunculkan produk ganda)."
+        if valid_uploads:
+            prev_cols = st.columns(min(4, len(valid_uploads)))
+            for idx, (_, img_data) in enumerate(valid_uploads[:4]):
+                try:
+                    prev_cols[idx].image(
+                        img_data,
+                        width=88,
+                        alt=f"Gambar produk unggahan {idx + 1}",
                     )
+                except Exception:
+                    prev_cols[idx].caption("Pratinjau tidak tersedia")
 
-        quick_product_name = st.text_input(
-            "Nama produk & merek (digunakan untuk kunci riwayat & riset produk)",
-            placeholder="Contoh: Seekday Kursi Lipat Outdoor / LumiGlass Serum 30ml",
-            key="quick_product_name",
-        )
-        quick_key_features = st.text_input(
-            "Spesifikasi / fitur terverifikasi dari kemasan atau etalase (opsional — pisahkan koma)",
-            placeholder="Contoh: bahan katun combed 24s, lebar dada 58 cm (hanya fakta nyata)",
-            key="quick_key_features",
+    quick_product_name = st.text_input(
+        "Nama produk & merek",
+        placeholder="Contoh: LumiGlass Serum 30ml",
+        key="quick_product_name",
+    )
+
+    detected_tax = None
+    if quick_product_name.strip():
+        detected_tax = classify_product_taxonomy(
+            quick_product_name.strip(), "", str(st.session_state.get("quick_key_features", "")).strip()
         )
 
-        if quick_product_name.strip():
-            detected_tax = classify_product_taxonomy(quick_product_name.strip(), "", quick_key_features.strip())
-            if detected_tax.recommend_hybrid_real:
-                st.info(
-                    f"Kategori **{detected_tax.label_id}** terdeteksi: mode **Hybrid Real** (2–3 klip tangan/suara HP asli + AI cutaway) sangat direkomendasikan agar aman dari pembatasan platform & risiko komisi.",
-                    title="Rekomendasi Hybrid Real",
-                    icon=":material/videocam:",
-                )
+    # ── Langkah 2: Jenis video ───────────────────────────────────────────────
+    st.markdown("#### 2. Mau video seperti apa?")
+    video_style_key = st.segmented_control(
+        "Jenis video",
+        options=list(VIDEO_STYLES.keys()),
+        format_func=lambda k: VIDEO_STYLES[k]["label"],
+        default="cepat",
+        required=True,
+        key="video_style_select",
+        label_visibility="collapsed",
+    ) or "cepat"
+    active_style = VIDEO_STYLES[video_style_key]
+    st.caption(active_style["desc"])
 
-    with up_right:
+    # ── Langkah 3: Siapa yang tampil ─────────────────────────────────────────
+    st.markdown("#### 3. Siapa yang tampil di video?")
+    talent_mode_key = st.segmented_control(
+        "Siapa yang tampil",
+        options=list(TALENT_MODES.keys()),
+        format_func=lambda k: TALENT_MODES[k],
+        default=_talent_mode_from_presence(current_profile.talent_presence),
+        required=True,
+        key="talent_mode_select",
+        label_visibility="collapsed",
+    ) or "wajah"
+
+    avatar_consent_checked = current_profile.avatar_consent_verified
+    if talent_mode_key == "wajah":
+        default_face = (
+            current_profile.talent_presence.value
+            if current_profile.talent_presence.value in FACE_PRESENCES
+            else TalentPresence.AVATAR_MALE_ID.value
+        )
+        face_presence_val = st.segmented_control(
+            "Penampilan",
+            options=list(FACE_PRESENCES.keys()),
+            format_func=lambda k: FACE_PRESENCES[k],
+            default=default_face,
+            required=True,
+            key="face_presence_select",
+        ) or default_face
+
         st.session_state.setdefault("saved_avatar_upload_sig", None)
         avatar_upload = st.file_uploader(
-            "Foto wajah / Avatar dewasa >=18 thn (opsional — kosongkan bila Hybrid Real / Tanpa Wajah)",
+            "Foto wajah Anda (dewasa, 18+ tahun)",
             type=["png", "jpg", "jpeg", "webp"],
             accept_multiple_files=False,
             key="avatar_photo_uploader",
@@ -469,7 +542,7 @@ with st.container(border=True):
             av_bytes = avatar_upload.getvalue()
             if len(av_bytes) > MAX_IMAGE_BYTES:
                 st.warning(
-                    "Foto avatar melebihi 10 MB dan dilewati.",
+                    "Foto wajah melebihi 10 MB dan dilewati.",
                     title="Ukuran foto terlalu besar",
                     icon=":material/warning:",
                 )
@@ -484,11 +557,11 @@ with st.container(border=True):
             st.image(
                 saved_avatar_path.read_bytes(),
                 width=88,
-                caption="Avatar aktif",
+                caption="Foto wajah tersimpan",
                 alt="Foto avatar tersimpan",
             )
             if st.button(
-                "Hapus foto avatar",
+                "Hapus foto wajah",
                 icon=":material/delete:",
                 key="btn_delete_avatar_photo",
             ):
@@ -496,226 +569,229 @@ with st.container(border=True):
                 st.rerun()
 
         avatar_consent_checked = st.checkbox(
-            "Ini wajah saya sendiri / saya punya izin tertulis (dewasa >=18 tahun, bukan persona dokter/nakes)",
+            "Ini wajah saya sendiri, atau saya punya izin tertulis dari pemiliknya",
             value=current_profile.avatar_consent_verified,
             key="checkbox_avatar_consent",
         )
+        quick_presence_val = face_presence_val
+    elif talent_mode_key == "tangan":
+        quick_presence_val = TalentPresence.FACELESS_BROLL.value
+        st.caption("Video fokus ke produk, hanya tangan yang terlihat. Suara narator dibuat AI.")
+    else:
+        quick_presence_val = TalentPresence.HYBRID_REAL.value
+        st.caption("Anda merekam 2–3 klip pakai HP (tangan + suara asli), sisanya dibuat AI. Paling aman.")
+
+    if detected_tax is not None and detected_tax.recommend_hybrid_real and talent_mode_key != "hp":
+        st.info(
+            f"Produk kategori **{detected_tax.label_id}** lebih aman pakai pilihan **Pakai video HP saya**.",
+            title="Saran",
+            icon=":material/videocam:",
+        )
+
+    # ── Langkah 4: Platform ──────────────────────────────────────────────────
+    st.markdown("#### 4. Mau dijual di mana?")
+    platform_labels = {
+        PlatformMode.SHOPEE.value: "Shopee",
+        PlatformMode.TIKTOK.value: "TikTok",
+        PlatformMode.BOTH.value: "Keduanya",
+    }
+    selected_platform_str = st.segmented_control(
+        "Platform",
+        options=list(platform_labels.keys()),
+        format_func=lambda k: platform_labels[k],
+        default=PlatformMode.BOTH.value,
+        required=True,
+        key="platform_mode_select",
+        label_visibility="collapsed",
+    )
+
+    # ── Opsional: info produk & promo ────────────────────────────────────────
+    with st.expander("Info tambahan produk & promo (opsional, bikin hasil lebih akurat)", icon=":material/add_notes:"):
+        quick_key_features = st.text_input(
+            "Fitur / spesifikasi asli dari kemasan (pisahkan koma)",
+            placeholder="Contoh: bahan katun combed 24s, lebar dada 58 cm",
+            key="quick_key_features",
+        )
+        raw_specs_text = st.text_area(
+            "Tempel deskripsi resmi dari halaman toko",
+            placeholder="Bahan, ukuran, komposisi resmi dari toko...",
+            height=85,
+            key="input_raw_specs",
+        )
+        product_url = st.text_input(
+            "Link halaman produk",
+            placeholder="https://...",
+            key="input_product_url",
+        )
+        extra_note = st.text_input(
+            "Catatan lain",
+            placeholder="Contoh: varian warna krem, garansi resmi toko",
+            key="extra_note",
+        )
+        st.caption("Isi hanya kalau datanya benar-benar ada di toko. Kosongkan kalau tidak ada.")
+        p_col1, p_col2 = st.columns(2)
+        with p_col1:
+            promo_price_val = st.text_input("Harga promo", placeholder="Mis. Rp 89.000", key="promo_price_in")
+            voucher_val = st.text_input("Voucher", placeholder="Mis. diskon 10rb", key="promo_voucher_in")
+            promo_end_val = st.text_input("Promo berakhir", placeholder="Mis. Minggu ini", key="promo_end_in")
+        with p_col2:
+            rating_val = st.text_input("Rating toko", placeholder="Mis. 4.9/5", key="promo_rating_in")
+            sold_val = st.text_input("Jumlah terjual", placeholder="Mis. 2.100 terjual", key="promo_sold_in")
+            return_val = st.text_input("Retur / garansi", placeholder="Mis. retur 7 hari", key="promo_return_in")
 
     generate_clicked = st.button(
-        "Buat Prompt & Blueprint Siap Pakai",
+        "Buat Prompt Video",
         type="primary",
         icon=":material/auto_awesome:",
         width="stretch",
         key="btn_generate_blueprint",
     )
 
-    with st.expander("Opsi Direktur: Struktur Scene, Format UGC, Strategi Suara & Data Promo (opsional)", icon=":material/tune:"):
-        if is_laptop_mode:
-            opt_left, opt_right = st.columns([1.0, 1.0], gap="medium")
-        else:
-            opt_left = nullcontext()
-            opt_right = nullcontext()
+    # ── Pengaturan lanjutan (semua default = Otomatis) ───────────────────────
+    is_hybrid = quick_presence_val == TalentPresence.HYBRID_REAL.value
+    auto_audio = AudioStrategy.REAL_VOICE if is_hybrid else AudioStrategy.FLOW_DIALOGUE
+    rec_formats = recommend_formats_for_goal(active_style["goal"])
 
-        with opt_left:
-            scene_structure_key = st.segmented_control(
-                "Struktur scene (tiap scene maks 15 detik, generate terpisah)",
-                options=list(SCENE_STRUCTURES.keys()),
-                format_func=lambda k: SCENE_STRUCTURES[k].label_id,
-                default=DEFAULT_SCENE_STRUCTURE,
-                required=True,
-                wrap=True,
-                key="scene_structure_select",
-            )
-            st.caption(
-                "Semua struktur memuat 6 unsur: Hook · Pain Point · Detail Produk · Solusi · Before-After · CTA."
-            )
+    with st.expander("Pengaturan lanjutan (untuk yang sudah paham — boleh dilewati)", icon=":material/tune:"):
+        st.caption("Semua sudah diatur otomatis dari jawaban di atas. Ubah hanya kalau perlu.")
 
-            goal_labels = {
-                VideoGoal.FAST_SALES.value: "Jualan Cepat",
-                VideoGoal.EXPLAIN_DETAILS.value: "Bedah Detail Spesifikasi",
-                VideoGoal.WHY_BUY.value: "Kenapa Harus Pakai / Reason-to-Believe",
-                VideoGoal.AWARENESS_UGC.value: "Awareness / UGC Natural",
-            }
-            selected_goal_str = st.selectbox(
-                "Tujuan video",
-                options=list(goal_labels.keys()),
-                format_func=lambda k: goal_labels[k],
-                index=0,
-                key="video_goal_select",
-            )
-            active_goal_enum = VideoGoal(selected_goal_str or VideoGoal.FAST_SALES.value)
-            rec_formats = recommend_formats_for_goal(active_goal_enum)
-            rec_names = ", ".join(f.label_id.split(" (")[0] for f in rec_formats[:3])
-            st.caption(f"Rekomendasi format untuk tujuan ini: **{rec_names}**")
+        scene_structure_key = st.selectbox(
+            "Jumlah scene",
+            options=[AUTO_OPT, *SCENE_STRUCTURES.keys()],
+            format_func=lambda k: (
+                f"Otomatis ({SCENE_STRUCTURES[active_style['structure']].label_id})"
+                if k == AUTO_OPT
+                else SCENE_STRUCTURES[k].label_id
+            ),
+            index=0,
+            key="scene_structure_select",
+        )
 
-            format_options = ["auto_recommended", *[f.value for f in UGCFormat]]
-            selected_format_str = st.selectbox(
-                "Format UGC (12 Format Library)",
-                options=format_options,
-                format_func=lambda k: (
-                    f"Otomatis variasi terbaik ({rec_formats[0].label_id})"
-                    if k == "auto_recommended"
-                    else FORMAT_CATALOG[UGCFormat(k)].label_id
-                ),
-                index=0,
-                key="ugc_format_select",
-            )
+        goal_labels = {
+            VideoGoal.FAST_SALES.value: "Jualan Cepat",
+            VideoGoal.EXPLAIN_DETAILS.value: "Bedah Detail Spesifikasi",
+            VideoGoal.WHY_BUY.value: "Kenapa Harus Pakai / Reason-to-Believe",
+            VideoGoal.AWARENESS_UGC.value: "Awareness / UGC Natural",
+        }
+        selected_goal_str = st.selectbox(
+            "Tujuan video",
+            options=[AUTO_OPT, *goal_labels.keys()],
+            format_func=lambda k: (
+                f"Otomatis ({goal_labels[active_style['goal'].value]})" if k == AUTO_OPT else goal_labels[k]
+            ),
+            index=0,
+            key="video_goal_select",
+        )
+        active_goal_enum = (
+            active_style["goal"] if selected_goal_str in (None, AUTO_OPT) else VideoGoal(selected_goal_str)
+        )
+        rec_formats = recommend_formats_for_goal(active_goal_enum)
 
-            presence_options = list(dict.fromkeys(tp.value for tp in TalentPresence))
-            quick_presence_val = st.segmented_control(
-                "Mode talent / produksi",
-                options=presence_options,
-                default=current_profile.talent_presence.value,
-                required=True,
-                wrap=True,
-                key="quick_presence_select",
-            )
-            avatar_tag_val = current_profile.avatar_flow_tag or "@me"
-            if quick_presence_val not in (
-                TalentPresence.FACELESS_BROLL.value,
-                TalentPresence.HYBRID_REAL.value,
-            ):
-                avatar_tag_val = st.text_input(
-                    "Tag Avatar Google Flow (default @me)",
-                    value=current_profile.avatar_flow_tag or "@me",
-                    placeholder="@me (contoh aman: @me, berkacamata)",
-                    key="input_avatar_flow_tag",
-                )
+        format_options = ["auto_recommended", *[f.value for f in UGCFormat]]
+        selected_format_str = st.selectbox(
+            "Format UGC",
+            options=format_options,
+            format_func=lambda k: (
+                f"Otomatis ({rec_formats[0].label_id})"
+                if k == "auto_recommended"
+                else FORMAT_CATALOG[UGCFormat(k)].label_id
+            ),
+            index=0,
+            key="ugc_format_select",
+        )
 
-            platform_labels = {
-                PlatformMode.SHOPEE.value: "Shopee Video",
-                PlatformMode.TIKTOK.value: "TikTok Shop",
-                PlatformMode.BOTH.value: "Shopee + TikTok",
-            }
-            selected_platform_str = st.segmented_control(
-                "Target platform CTA",
-                options=list(platform_labels.keys()),
-                format_func=lambda k: platform_labels[k],
-                default=PlatformMode.SHOPEE.value,
-                required=True,
-                wrap=True,
-                key="platform_mode_select",
-            )
+        persona_options = [AUTO_OPT, *[p.value for p in PersonaStyle]]
+        selected_persona_val = st.selectbox(
+            "Gaya bicara",
+            options=persona_options,
+            format_func=lambda k: f"Otomatis ({active_style['persona'].value})" if k == AUTO_OPT else k,
+            index=0,
+            key="persona_select",
+        )
 
-        with opt_right:
-            include_native_voice = st.toggle(
-                "Sertakan dialog Bahasa Indonesia di prompt Google Flow",
-                value=True,
-                key="toggle_native_voice_default",
-            )
-            audio_labels = {
-                AudioStrategy.FLOW_DIALOGUE.value: "Dialog langsung di tiap scene Google Flow (`says:`)",
-                AudioStrategy.FLOW_CHARACTER_VOICE.value: "Flow Character + suara konsisten antar-scene",
-                AudioStrategy.FLOW_VOICE_REF.value: "@Voice reference (suara sama di tiap scene)",
-                AudioStrategy.REAL_VOICE.value: "Rekam Suara Asli di HP (Paling Aman & Otentik)",
-                AudioStrategy.TTS_CAPCUT.value: "TTS MP3 + SRT di CapCut (Wajib Label AI)",
-            }
-            selected_audio_str = st.selectbox(
-                "Strategi 1 Sumber Suara (Pantang Suara Ganda)",
-                options=list(audio_labels.keys()),
-                format_func=lambda k: audio_labels[k],
-                index=0 if include_native_voice else 3,
-                key="audio_strategy_select",
-            )
+        audio_labels = {
+            AudioStrategy.FLOW_DIALOGUE.value: "Dialog langsung di tiap scene Google Flow (`says:`)",
+            AudioStrategy.FLOW_CHARACTER_VOICE.value: "Flow Character + suara konsisten antar-scene",
+            AudioStrategy.FLOW_VOICE_REF.value: "@Voice reference (suara sama di tiap scene)",
+            AudioStrategy.REAL_VOICE.value: "Rekam suara asli di HP",
+            AudioStrategy.TTS_CAPCUT.value: "TTS MP3 + SRT di CapCut (wajib label AI)",
+        }
+        selected_audio_str = st.selectbox(
+            "Sumber suara",
+            options=[AUTO_OPT, *audio_labels.keys()],
+            format_func=lambda k: f"Otomatis ({audio_labels[auto_audio.value]})" if k == AUTO_OPT else audio_labels[k],
+            index=0,
+            key="audio_strategy_select",
+        )
 
-            workflow_labels = {
-                WorkflowMode.STORYBOARD_FIRST.value: "Storyboard-First (Frames to Video — Anti-Halu)",
-                WorkflowMode.DIRECT_INGREDIENTS.value: "Direct Ingredients-to-Video (Cepat)",
-            }
-            selected_workflow_str = st.segmented_control(
-                "Mode alur Google Flow",
-                options=list(workflow_labels.keys()),
-                format_func=lambda k: workflow_labels[k],
-                default=WorkflowMode.STORYBOARD_FIRST.value,
-                required=True,
-                wrap=True,
-                key="workflow_mode_select",
-            )
+        workflow_labels = {
+            WorkflowMode.STORYBOARD_FIRST.value: "Storyboard dulu (Frames to Video — paling akurat)",
+            WorkflowMode.DIRECT_INGREDIENTS.value: "Langsung Ingredients-to-Video (lebih cepat)",
+        }
+        selected_workflow_str = st.selectbox(
+            "Alur kerja Google Flow",
+            options=list(workflow_labels.keys()),
+            format_func=lambda k: workflow_labels[k],
+            index=0,
+            key="workflow_mode_select",
+        )
 
-            segment_labels = {
-                BuyerSegment.UMUM.value: "Umum",
-                BuyerSegment.MAHASISWA.value: "Mahasiswa / Kos",
-                BuyerSegment.IBU_RUMAH_TANGGA.value: "Ibu Rumah Tangga",
-                BuyerSegment.PEKERJA_KANTORAN.value: "Pekerja Kantoran",
-                BuyerSegment.OUTDOOR_HOBI.value: "Outdoor / Hobi",
-            }
-            selected_segment_str = st.selectbox(
-                "Segmen target pembeli",
-                options=list(segment_labels.keys()),
-                format_func=lambda k: segment_labels[k],
-                index=0,
-                key="buyer_segment_select",
-            )
+        segment_labels = {
+            BuyerSegment.UMUM.value: "Umum",
+            BuyerSegment.MAHASISWA.value: "Mahasiswa / Kos",
+            BuyerSegment.IBU_RUMAH_TANGGA.value: "Ibu Rumah Tangga",
+            BuyerSegment.PEKERJA_KANTORAN.value: "Pekerja Kantoran",
+            BuyerSegment.OUTDOOR_HOBI.value: "Outdoor / Hobi",
+        }
+        selected_segment_str = st.selectbox(
+            "Target pembeli",
+            options=list(segment_labels.keys()),
+            format_func=lambda k: segment_labels[k],
+            index=0,
+            key="buyer_segment_select",
+        )
 
-            persona_options = [p.value for p in PersonaStyle]
-            selected_persona_val = st.segmented_control(
-                "Gaya bicara naskah VO",
-                options=persona_options,
-                default=current_profile.persona.value,
-                required=True,
-                wrap=True,
-                key="persona_select",
+        avatar_tag_val = current_profile.avatar_flow_tag or "@me"
+        t_notes = current_profile.visual_notes
+        if talent_mode_key == "wajah":
+            avatar_tag_val = st.text_input(
+                "Tag Avatar Google Flow",
+                value=current_profile.avatar_flow_tag or "@me",
+                placeholder="@me (contoh: @me, berkacamata)",
+                key="input_avatar_flow_tag",
             )
             t_notes = st.text_input(
-                "Detail outfit konsisten (opsional)",
+                "Outfit tetap (kosongkan agar berganti otomatis)",
                 value=current_profile.visual_notes,
-                placeholder="Kosongkan agar dirotasi otomatis antar-video",
                 key="input_talent_notes",
             )
-            loc_options = [m.value for m in LocationLockMode]
-            selected_loc_mode = st.segmented_control(
-                "Lokasi latar belakang",
-                options=loc_options,
-                default=current_profile.location_mode.value,
-                required=True,
-                wrap=True,
-                key="location_mode_select",
-            )
-            custom_loc_val = current_profile.custom_location
-            if selected_loc_mode == LocationLockMode.LOCKED_CUSTOM.value:
-                custom_loc_val = st.text_input(
-                    "Deskripsi lokasi tetap",
-                    value=current_profile.custom_location,
-                    placeholder="Contoh: Teras rumah Indonesia sore hari yang hangat",
-                    key="input_custom_location",
-                )
 
-            product_url = st.text_input(
-                "Link website resmi / halaman produk",
-                placeholder="https://...",
-                key="input_product_url",
-            )
-            extra_note = st.text_input(
-                "Catatan produk tambahan",
-                placeholder="Contoh: Varian warna krem, garansi resmi toko",
-                key="extra_note",
-            )
-            raw_specs_text = st.text_area(
-                "Copy-paste deskripsi / spesifikasi resmi dari toko (Sumber Verified Claim Ledger)",
-                placeholder="Tempel rincian bahan, dimensi, atau komposisi resmi toko di sini...",
-                height=85,
-                key="input_raw_specs",
+        loc_options = [m.value for m in LocationLockMode]
+        selected_loc_mode = st.selectbox(
+            "Lokasi latar",
+            options=loc_options,
+            index=loc_options.index(current_profile.location_mode.value),
+            key="location_mode_select",
+        )
+        custom_loc_val = current_profile.custom_location
+        if selected_loc_mode == LocationLockMode.LOCKED_CUSTOM.value:
+            custom_loc_val = st.text_input(
+                "Deskripsi lokasi tetap",
+                value=current_profile.custom_location,
+                placeholder="Contoh: Teras rumah Indonesia sore hari yang hangat",
+                key="input_custom_location",
             )
 
-        st.markdown("**Data Promo & Bukti Toko Nyata (Opsional — mengaktifkan CTA Promo/Social Proof secara jujur):**")
-        p_col1, p_col2, p_col3 = st.columns(3)
-        with p_col1:
-            promo_price_val = st.text_input("Harga promo nyata", placeholder="Mis. Rp 89.000", key="promo_price_in")
-            voucher_val = st.text_input("Info voucher nyata", placeholder="Mis. voucher diskon 10rb", key="promo_voucher_in")
-        with p_col2:
-            promo_end_val = st.text_input("Batas waktu promo", placeholder="Mis. Minggu ini", key="promo_end_in")
-            rating_val = st.text_input("Rating listing nyata", placeholder="Mis. 4.9/5", key="promo_rating_in")
-        with p_col3:
-            sold_val = st.text_input("Jumlah terjual nyata", placeholder="Mis. 2.100 terjual", key="promo_sold_in")
-            return_val = st.text_input("Kebijakan retur/garansi toko", placeholder="Mis. retur bebas 7 hari", key="promo_return_in")
-
-active_platform_mode = PlatformMode(selected_platform_str or PlatformMode.SHOPEE.value)
+active_platform_mode = PlatformMode(selected_platform_str or PlatformMode.BOTH.value)
 active_workflow_mode = WorkflowMode(selected_workflow_str or WorkflowMode.STORYBOARD_FIRST.value)
-active_scene_structure = scene_structure_key or DEFAULT_SCENE_STRUCTURE
-active_audio_strategy = (
-    AudioStrategy.REAL_VOICE
-    if not include_native_voice and selected_audio_str == AudioStrategy.FLOW_DIALOGUE.value
-    else AudioStrategy(selected_audio_str or AudioStrategy.FLOW_DIALOGUE.value)
+active_scene_structure = (
+    active_style["structure"] if scene_structure_key in (None, AUTO_OPT) else scene_structure_key
+)
+active_audio_strategy = auto_audio if selected_audio_str in (None, AUTO_OPT) else AudioStrategy(selected_audio_str)
+# Strategi suara sudah menentukan ada/tidaknya dialog di prompt; tidak perlu toggle terpisah.
+include_native_voice = True
+active_persona = (
+    active_style["persona"] if selected_persona_val in (None, AUTO_OPT) else PersonaStyle(selected_persona_val)
 )
 active_ugc_format = (
     None if (not selected_format_str or selected_format_str == "auto_recommended") else UGCFormat(selected_format_str)
@@ -731,18 +807,12 @@ active_promo_data = PromoData(
 
 live_profile = current_profile.model_copy(
     update={
-        "talent_presence": TalentPresence(
-            quick_presence_val or TalentPresence.AVATAR_MALE_ID.value
-        ),
-        "talent_name": quick_presence_val or current_profile.talent_name,
-        "avatar_flow_tag": (
-            (avatar_tag_val.strip() or "@me")
-            if quick_presence_val not in (TalentPresence.FACELESS_BROLL.value, TalentPresence.HYBRID_REAL.value)
-            else ""
-        ),
+        "talent_presence": TalentPresence(quick_presence_val),
+        "talent_name": quick_presence_val,
+        "avatar_flow_tag": ((avatar_tag_val.strip() or "@me") if talent_mode_key == "wajah" else ""),
         "avatar_consent_verified": bool(avatar_consent_checked),
         "buyer_segment": BuyerSegment(selected_segment_str or BuyerSegment.UMUM.value),
-        "persona": PersonaStyle(selected_persona_val or PersonaStyle.SANTAI.value),
+        "persona": active_persona,
         "visual_notes": t_notes.strip(),
         "location_mode": LocationLockMode(
             selected_loc_mode or LocationLockMode.AUTO_CONTEXTUAL.value
@@ -775,7 +845,7 @@ if generate_clicked:
     )
     if not raw_images and not has_any_text and engine_mode != "offline_demo":
         st.warning(
-            "Pilih minimal 1 gambar produk terlebih dahulu (atau isi link/deskripsi di Opsi Direktur).",
+            "Pilih minimal 1 gambar produk terlebih dahulu (atau isi link/deskripsi di Info tambahan).",
             title="Foto produk belum diunggah",
             icon=":material/upload_file:",
         )
