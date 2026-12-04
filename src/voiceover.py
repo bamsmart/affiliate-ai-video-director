@@ -101,21 +101,3 @@ def synthesize_vo_mp3_with_meta(
         output_srt.write_text(render_cues_to_srt(cues), encoding="utf-8")
     duration_sec = round(cues[-1].end_sec, 1) if cues else 0.0
     return output_mp3, duration_sec
-
-
-def synthesize_vo_mp3(
-    text: str,
-    output_mp3: Path,
-    voice: str = "id-ID-GadisNeural",
-    rate: str = "+6%",
-    output_srt: Path | None = None,
-) -> Path:
-    """Synthesize Indonesian VO MP3 (and optional word-accurate .SRT) ready for CapCut."""
-    mp3_path, _ = synthesize_vo_mp3_with_meta(
-        text=text,
-        output_mp3=output_mp3,
-        voice=voice,
-        rate=rate,
-        output_srt=output_srt,
-    )
-    return mp3_path

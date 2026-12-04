@@ -1,0 +1,277 @@
+# Structured Anti-Halu Shot Library & Variation Pools (T06, T12, T19)
+shots:
+  # HOOK SHOTS (product visible in 0-1s, immediate motion)
+  - id: hook_handheld_reveal_01
+    role: hook
+    camera: "handheld smartphone medium close-up with subtle natural sway"
+    framing: "medium close-up"
+    risk_level: "low"
+    motion_cue: "brings @ProductAuthority into immediate foreground focus within the first second"
+  - id: hook_tabletop_tap_02
+    role: hook
+    camera: "crisp eye-level push-in shot"
+    framing: "medium close-up"
+    risk_level: "low"
+    motion_cue: "taps @ProductAuthority twice right at frame start to catch attention"
+  - id: hook_three_quarter_hero_03
+    role: hook
+    camera: "smooth continuous dolly-in shot"
+    framing: "medium shot"
+    risk_level: "low"
+    motion_cue: "frames @ProductAuthority clearly in the opening second with confident posture"
+  - id: hook_macro_texture_04
+    role: hook
+    camera: "shallow depth-of-field macro pan"
+    framing: "macro close-up"
+    risk_level: "low"
+    motion_cue: "sweeps across @ProductAuthority surface finish from the very first frame"
+  - id: hook_topdown_flatlay_05
+    role: hook
+    camera: "overhead top-down smartphone shot with gentle downward push"
+    framing: "top-down medium close-up"
+    risk_level: "low"
+    motion_cue: "centers @ProductAuthority cleanly on the table as hands enter frame immediately"
+  - id: hook_side_light_tilt_06
+    role: hook
+    camera: "steady handheld close-up with natural micro-movement"
+    framing: "medium close-up"
+    risk_level: "low"
+    motion_cue: "tilts @ProductAuthority a quarter turn in the first second catching window light"
+
+  # CRITERIA / PROBLEM SHOTS
+  - id: crit_speaking_chest_01
+    role: criteria
+    camera: "steady handheld smartphone medium close-up"
+    framing: "medium close-up"
+    risk_level: "low"
+    motion_cue: "holds @ProductAuthority at chest height while counting key buying criteria on fingers"
+  - id: crit_side_angle_check_02
+    role: criteria
+    camera: "gentle three-quarter tracking shot"
+    framing: "medium shot"
+    risk_level: "low"
+    motion_cue: "points calmly to the key functional part of @ProductAuthority in clear view"
+  - id: crit_table_inspect_03
+    role: criteria
+    camera: "locked-off static tripod medium close-up"
+    framing: "medium close-up"
+    risk_level: "low"
+    motion_cue: "rests @ProductAuthority on a tidy surface while highlighting build details"
+  - id: crit_hand_scale_04
+    role: criteria
+    camera: "gentle push-in smartphone shot"
+    framing: "medium close-up"
+    risk_level: "low"
+    motion_cue: "shows natural hand scale alongside @ProductAuthority for honest size reference"
+  - id: crit_ergonomic_posture_05
+    role: criteria
+    camera: "balanced eye-level medium shot"
+    framing: "medium shot"
+    risk_level: "low"
+    motion_cue: "demonstrates natural everyday posture with @ProductAuthority clearly visible"
+  - id: crit_material_glint_06
+    role: criteria
+    camera: "slow lateral pan shot"
+    framing: "close-up"
+    risk_level: "low"
+    motion_cue: "lets soft daylight glide across @ProductAuthority surface finish"
+
+  # DETAIL / SPEC SHOTS
+  - id: detail_macro_label_01
+    role: detail
+    camera: "locked-off macro close-up with shallow depth of field"
+    framing: "macro close-up"
+    risk_level: "low"
+    motion_cue: "keeps @ProductAuthority crisp in foreground focus to verify real details"
+  - id: detail_quarter_turn_02
+    role: detail
+    camera: "slow macro push-in shot"
+    framing: "close-up"
+    risk_level: "low"
+    motion_cue: "turns @ProductAuthority a slow quarter turn on the surface to reveal side profile"
+  - id: detail_stitching_edge_03
+    role: detail
+    camera: "smooth close-range tracking shot"
+    framing: "macro close-up"
+    risk_level: "low"
+    motion_cue: "glides smoothly along the clean seams and edges of @ProductAuthority"
+  - id: detail_base_stability_04
+    role: detail
+    camera: "low-angle steady medium shot"
+    framing: "medium shot"
+    risk_level: "low"
+    motion_cue: "frames the full grounded base and proportions of @ProductAuthority cleanly"
+  - id: detail_applicator_check_05
+    role: detail
+    camera: "crisp handheld close-up"
+    framing: "close-up"
+    risk_level: "low"
+    motion_cue: "angles @ProductAuthority toward natural window light showing top closure cleanly"
+  - id: detail_compartment_point_06
+    role: detail
+    camera: "gentle push-in medium close-up"
+    framing: "medium close-up"
+    risk_level: "low"
+    motion_cue: "points neatly toward the functional feature area of @ProductAuthority"
+
+  # DEMO / PROOF SHOTS (risk-classified)
+  - id: demo_low_risk_hand_01
+    role: demo
+    camera: "natural handheld POV close-up"
+    framing: "close-up"
+    risk_level: "low"
+    motion_cue: "demonstrates gentle single-step tactile handling of @ProductAuthority"
+  - id: demo_state_change_fl_02
+    role: demo
+    camera: "locked-off static camera transition using first and last frame"
+    framing: "medium close-up"
+    risk_level: "medium"
+    motion_cue: "transitions @ProductAuthority cleanly between closed start state and open end state"
+  - id: demo_drape_feel_03
+    role: demo
+    camera: "three-quarter medium shot with soft natural sway"
+    framing: "medium shot"
+    risk_level: "low"
+    motion_cue: "lifts the fabric edge of @ProductAuthority gently to show natural drape and softness"
+  - id: demo_drop_back_hand_04
+    role: demo
+    camera: "macro close-up in morning daylight"
+    framing: "macro close-up"
+    risk_level: "low"
+    motion_cue: "places a single clean drop beside @ProductAuthority on the back of an adult hand"
+  - id: demo_sit_stability_05
+    role: demo
+    camera: "eye-level medium shot"
+    framing: "medium shot"
+    risk_level: "low"
+    motion_cue: "sits comfortably on @ProductAuthority and pats the side armrest calmly"
+  - id: demo_table_pour_06
+    role: demo
+    camera: "steady side-profile close-up"
+    framing: "close-up"
+    risk_level: "low"
+    motion_cue: "places @ProductAuthority upright on a wooden counter showing clean seal integrity"
+
+  # OBJECTION / ROUTINE LIFESTYLE SHOTS
+  - id: lifestyle_morning_routine_01
+    role: lifestyle
+    camera: "warm handheld smartphone medium shot"
+    framing: "medium shot"
+    risk_level: "low"
+    motion_cue: "integrates @ProductAuthority naturally into a calm daily Indonesian home moment"
+  - id: lifestyle_desk_setup_02
+    role: lifestyle
+    camera: "smooth lateral slider-style shot"
+    framing: "medium close-up"
+    risk_level: "low"
+    motion_cue: "keeps @ProductAuthority neatly arranged on a tidy workspace desk"
+  - id: lifestyle_patio_relax_03
+    role: lifestyle
+    camera: "gentle pull-back medium shot"
+    framing: "medium shot"
+    risk_level: "low"
+    motion_cue: "shows relaxed everyday usability of @ProductAuthority in open air"
+  - id: lifestyle_bag_ready_04
+    role: lifestyle
+    camera: "crisp eye-level medium shot"
+    framing: "medium shot"
+    risk_level: "low"
+    motion_cue: "holds @ProductAuthority ready for a daily commute in natural daylight"
+  - id: objection_scale_compare_05
+    role: objection
+    camera: "static front-facing medium close-up"
+    framing: "medium close-up"
+    risk_level: "low"
+    motion_cue: "holds @ProductAuthority next to an everyday notebook for clear size proof"
+  - id: objection_clean_finish_06
+    role: objection
+    camera: "slow push-in close-up"
+    framing: "close-up"
+    risk_level: "low"
+    motion_cue: "inspects @ProductAuthority neat finish up close with calm nod"
+
+  # CTA / CLOSING HERO SHOTS (varied endings — never identical across consecutive videos)
+  - id: cta_hero_table_still_01
+    role: cta
+    camera: "locked-off hero close-up holding final frame steady"
+    framing: "medium close-up"
+    risk_level: "low"
+    motion_cue: "sets @ProductAuthority upright in crisp center focus for a clean one-second hero hold"
+  - id: cta_nod_warm_hold_02
+    role: cta
+    camera: "steady handheld medium close-up"
+    framing: "medium close-up"
+    risk_level: "low"
+    motion_cue: "holds @ProductAuthority at shoulder height with an appreciative nod to camera"
+  - id: cta_two_hand_present_03
+    role: cta
+    camera: "gentle pull-back medium shot"
+    framing: "medium shot"
+    risk_level: "low"
+    motion_cue: "presents @ProductAuthority cleanly with both hands in balanced framing"
+  - id: cta_open_palm_showcase_04
+    role: cta
+    camera: "smooth slow push-in shot"
+    framing: "medium close-up"
+    risk_level: "low"
+    motion_cue: "frames @ProductAuthority with an open palm beside it in warm natural light"
+  - id: cta_counter_hero_angle_05
+    role: cta
+    camera: "three-quarter hero angle shot"
+    framing: "close-up"
+    risk_level: "low"
+    motion_cue: "rests @ProductAuthority on a sunlit wooden surface with soft background bokeh"
+  - id: cta_casual_point_down_06
+    role: cta
+    camera: "natural smartphone eye-level shot"
+    framing: "medium close-up"
+    risk_level: "low"
+    motion_cue: "keeps @ProductAuthority centered and gives a brief casual downward finger cue"
+
+settings_pool:
+  - id: home_living_morning
+    id_label: "Ruang tengah rumah Indonesia dekat jendela pagi"
+    en_phrase: "a sunlit tidy Indonesian living room near a curtained window"
+    outdoor: false
+  - id: kitchen_counter_bright
+    id_label: "Meja dapur minimalis terang di rumah Indonesia"
+    en_phrase: "a bright clean Indonesian home kitchen counter with natural daylight"
+    outdoor: false
+  - id: bedroom_vanity_wood
+    id_label: "Meja rias kayu hangat dekat jendela kamar"
+    en_phrase: "a warm wooden Indonesian bedroom vanity table beside morning window light"
+    outdoor: false
+  - id: work_desk_study
+    id_label: "Meja belajar / kerja rapi dengan lampu hangat"
+    en_phrase: "a neat Indonesian home study desk with soft natural side light"
+    outdoor: false
+  - id: terrace_patio_afternoon
+    id_label: "Teras rumah Indonesia teduh sore hari"
+    en_phrase: "a shaded Indonesian home front terrace in warm afternoon light"
+    outdoor: true
+  - id: garden_courtyard_sun
+    id_label: "Halaman taman rumah hijau sore hari"
+    en_phrase: "a green Indonesian home courtyard lawn in golden afternoon daylight"
+    outdoor: true
+  - id: minimalist_wardrobe_corner
+    id_label: "Sudut kamar terang dekat rak pakaian rapi"
+    en_phrase: "a bright airy Indonesian bedroom corner with neutral wall tones"
+    outdoor: false
+  - id: dining_table_daylight
+    id_label: "Meja makan kayu bersih dengan cahaya siang alami"
+    en_phrase: "a clean wooden Indonesian dining table lit by soft midday window light"
+    outdoor: false
+
+outfits_pool:
+  - "kaos katun polos warna krem rapi"
+  - "kemeja linen lengan gulung warna sage"
+  - "cardigan rajut tipis warna abu muda"
+  - "kemeja kasual earth-tone bersih"
+  - "polo shirt kasual warna navy rapi"
+  - "blus katun minimalis warna putih gading"
+
+lighting_pool:
+  - "soft morning window daylight"
+  - "bright diffused midday indoor daylight"
+  - "warm late-afternoon golden sunlight"
+  - "clean natural side window light with soft shadows"

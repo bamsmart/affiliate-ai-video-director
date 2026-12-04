@@ -1,21 +1,71 @@
-"""Smart screenshot cropper, Storyboard Grid Auto-Splitter, & batch ZIP builder for Google Flow."""
+"""Clean Ingredient Pipeline: multi-reference export, promo badge/watermark detector, & Storyboard Auto-Splitter."""
 
 from __future__ import annotations
 
+from dataclasses import dataclass, field
 import io
-import zipfile
 from pathlib import Path
+import zipfile
 
-from PIL import Image, ImageOps
+from PIL import Image, ImageStat
 
 
-def is_mobile_screenshot(img_bytes: bytes) -> bool:
-    """Return True when image aspect ratio matches a full tall phone screen capture (H/W >= 1.92)."""
-    with Image.open(io.BytesIO(img_bytes)) as im:
-        w, h = im.size
-        if w <= 0:
-            return False
-        return (h / float(w)) >= 1.92
+@dataclass
+class IngredientCleanlinessReport:
+    has_promo_badge_risk: bool = False
+    has_busy_border_risk: bool = False
+    warnings: list[str] = field(default_factory=list)
+    nano_banana_packshot_prompt_en: str = (
+        "Clean uncropped studio packshot of @ProductAuthority centered on a plain neutral light gray surface, "
+        "whole product including bottom base visible, soft even daylight. "
+        "Clean unbranded background, plain surfaces, blank screens."
+    )
+
+
+def inspect_ingredient_cleanliness(img_bytes: bytes) -> IngredientCleanlinessReport:
+    """Detect likely seller promo badges, flash-sale banners, or cluttered edges on product photos."""
+    report = IngredientCleanlinessReport()
+    try:
+        with Image.open(io.BytesIO(img_bytes)) as im:
+            rgb = im.convert("RGB")
+            w, h = rgb.size
+            if w < 32 or h < 32:
+                return report
+
+            strip_h = max(8, int(h * 0.12))
+            top_strip = rgb.crop((0, 0, w, strip_h))
+            bot_strip = rgb.crop((0, h - strip_h, w, h))
+
+            def _promo_pixel_ratio(region: Image.Image) -> float:
+                small = region.resize((64, 16), Image.Resampling.BILINEAR)
+                pixels = (
+                    list(small.get_flattened_data())
+                    if hasattr(small, "get_flattened_data")
+                    else list(small.getdata())
+                )
+                loud = sum(
+                    1
+                    for (r, g, b) in pixels
+                    if (r > 205 and g < 115 and b < 90) or (r > 220 and g > 170 and b < 45)
+                )
+                return loud / float(max(1, len(pixels)))
+
+            if _promo_pixel_ratio(top_strip) >= 0.28 or _promo_pixel_ratio(bot_strip) >= 0.28:
+                report.has_promo_badge_risk = True
+                report.warnings.append(
+                    "Terdeteksi warna mencolok mirip banner promo/badge seller di tepi foto produk. "
+                    "Hapus badge/watermark terlebih dahulu (atau buat packshot bersih di Nano Banana) agar Google Flow tidak meniru teks promo ke dalam video."
+                )
+
+            stat = ImageStat.Stat(top_strip)
+            if (sum(stat.stddev) / 3.0) > 72.0:
+                report.has_busy_border_risk = True
+                report.warnings.append(
+                    "Tepi foto produk terlihat ramai/penuh elemen grafis. Disarankan memakai foto produk utuh berlatar polos untuk @ProductAuthority."
+                )
+    except Exception:
+        pass
+    return report
 
 
 def prepare_clean_product_ingredient(
@@ -23,13 +73,7 @@ def prepare_clean_product_ingredient(
     top_crop_pct: float = 0.08,
     bottom_crop_pct: float = 0.24,
 ) -> tuple[bytes, bool]:
-    """Safely trim mobile OS status bar & bottom buy bar without cutting off product legs/base.
-
-    Standard 9:16 photos (H/W ~1.78) are preserved 100% intact so bottom product legs/parts
-    are never sliced off. Only ultra-tall phone screenshots (H/W >= 1.92, e.g. 20:9) are trimmed
-    conservatively (8% top, 24% bottom) to preserve full 1:1 and 3:4 product gallery frames.
-    Returns `(jpeg_bytes, was_cropped)`.
-    """
+    """Safely trim tall mobile screenshots (H/W >= 1.92) without cutting off product legs/base."""
     with Image.open(io.BytesIO(img_bytes)) as im:
         rgb = im.convert("RGB")
         w, h = rgb.size
@@ -50,92 +94,42 @@ def prepare_clean_product_ingredient(
         return buf.getvalue(), was_cropped
 
 
-def save_clean_ingredient_image(
-    img_bytes: bytes,
-    output_dir: Path,
-    top_crop_pct: float = 0.08,
-    bottom_crop_pct: float = 0.24,
-) -> tuple[Path, bool]:
-    """Save `ingredient_produk_bersih.jpg` into output_dir and return `(path, was_cropped)`."""
-    output_dir.mkdir(parents=True, exist_ok=True)
-    clean_bytes, was_cropped = prepare_clean_product_ingredient(
-        img_bytes,
-        top_crop_pct=top_crop_pct,
-        bottom_crop_pct=bottom_crop_pct,
-    )
-    out_path = output_dir / "ingredient_produk_bersih.jpg"
-    out_path.write_bytes(clean_bytes)
-    return out_path, was_cropped
-
-
-def build_product_turnaround_sheet(
+def save_product_reference_images(
     images_bytes: list[bytes],
+    output_dir: Path,
+    max_refs: int = 7,
     top_crop_pct: float = 0.08,
     bottom_crop_pct: float = 0.24,
-) -> tuple[bytes, bool]:
-    """Combine 2-4 multi-angle product photos into a neutral Product Turnaround Sheet (Slot 1).
-
-    When only 1 photo is provided, falls back cleanly to `prepare_clean_product_ingredient`.
-    """
-    valid = [b for b in images_bytes[:4] if b]
+) -> tuple[list[Path], bool, list[str]]:
+    """Export each product angle as its own clean reference file (`ProductAuthority.jpg`, `ProductAuthority_angle_2.jpg`, ...)."""
+    valid = [b for b in images_bytes[: max(1, max_refs)] if b]
     if not valid:
-        raise ValueError("Minimal 1 gambar produk diperlukan untuk membuat Product Authority.")
-    if len(valid) == 1:
-        return prepare_clean_product_ingredient(
-            valid[0],
-            top_crop_pct=top_crop_pct,
-            bottom_crop_pct=bottom_crop_pct,
-        )
+        raise ValueError("Minimal 1 gambar produk diperlukan untuk membuat referensi ProductAuthority.")
 
-    cleaned_imgs: list[Image.Image] = []
+    output_dir.mkdir(parents=True, exist_ok=True)
+    saved_paths: list[Path] = []
     any_cropped = False
-    for raw_b in valid:
+    warnings: list[str] = []
+
+    for idx, raw_b in enumerate(valid, start=1):
         clean_b, was_crop = prepare_clean_product_ingredient(
             raw_b,
             top_crop_pct=top_crop_pct,
             bottom_crop_pct=bottom_crop_pct,
         )
         any_cropped = any_cropped or was_crop
-        with Image.open(io.BytesIO(clean_b)) as im:
-            cleaned_imgs.append(im.convert("RGB"))
+        insp = inspect_ingredient_cleanliness(clean_b)
+        for w in insp.warnings:
+            msg = f"Foto #{idx}: {w}"
+            if msg not in warnings:
+                warnings.append(msg)
 
-    count = len(cleaned_imgs)
-    cols, rows = (2, 1) if count == 2 else ((3, 1) if count == 3 else (2, 2))
-    cell_size = 640
-    pad = 24
-    canvas_w = cols * cell_size + (cols + 1) * pad
-    canvas_h = rows * cell_size + (rows + 1) * pad
-    canvas = Image.new("RGB", (canvas_w, canvas_h), (245, 245, 245))
+        fname = "ProductAuthority.jpg" if idx == 1 else f"ProductAuthority_angle_{idx}.jpg"
+        p = output_dir / fname
+        p.write_bytes(clean_b)
+        saved_paths.append(p)
 
-    for idx, angle_im in enumerate(cleaned_imgs):
-        r = idx // cols
-        c = idx % cols
-        fitted = ImageOps.contain(angle_im, (cell_size, cell_size), Image.Resampling.LANCZOS)
-        x0 = pad + c * (cell_size + pad) + (cell_size - fitted.width) // 2
-        y0 = pad + r * (cell_size + pad) + (cell_size - fitted.height) // 2
-        canvas.paste(fitted, (x0, y0))
-
-    buf = io.BytesIO()
-    canvas.save(buf, format="JPEG", quality=93, optimize=True)
-    return buf.getvalue(), any_cropped
-
-
-def save_product_authority_image(
-    images_bytes: list[bytes],
-    output_dir: Path,
-    top_crop_pct: float = 0.08,
-    bottom_crop_pct: float = 0.24,
-) -> tuple[Path, bool]:
-    """Save single clean product photo or multi-angle Turnaround Sheet to `ProductAuthority.jpg`."""
-    output_dir.mkdir(parents=True, exist_ok=True)
-    sheet_bytes, any_cropped = build_product_turnaround_sheet(
-        images_bytes,
-        top_crop_pct=top_crop_pct,
-        bottom_crop_pct=bottom_crop_pct,
-    )
-    out_path = output_dir / "ProductAuthority.jpg"
-    out_path.write_bytes(sheet_bytes)
-    return out_path, any_cropped
+    return saved_paths, any_cropped, warnings
 
 
 def parse_grid_layout(layout: str) -> tuple[int, int]:
@@ -156,7 +150,7 @@ def split_storyboard_grid(
     rows: int = 2,
     trim_margin_pct: float = 0.015,
 ) -> list[bytes]:
-    """Slice a Nano Banana contact sheet grid image into individual keyframe JPEGs (left-to-right, top-to-bottom)."""
+    """Slice a Nano Banana contact sheet grid image into individual keyframe JPEGs."""
     safe_cols = max(1, min(4, cols))
     safe_rows = max(1, min(4, rows))
     safe_trim = max(0.0, min(0.08, trim_margin_pct))
@@ -192,9 +186,19 @@ def split_storyboard_grid(
 
 
 def build_frames_zip(frames: list[bytes], prefix: str = "keyframe") -> bytes:
-    """Package split keyframe JPEGs into an in-memory ZIP archive for 1-click Laptop download."""
+    """Package split keyframe JPEGs into an in-memory ZIP archive."""
     zip_buf = io.BytesIO()
     with zipfile.ZipFile(zip_buf, mode="w", compression=zipfile.ZIP_DEFLATED) as zf:
         for idx, img_data in enumerate(frames, start=1):
             zf.writestr(f"{prefix}_{idx}.jpg", img_data)
+    return zip_buf.getvalue()
+
+
+def build_references_zip(paths: list[Path]) -> bytes:
+    """Package clean multi-angle ProductAuthority reference JPEGs into a ZIP archive."""
+    zip_buf = io.BytesIO()
+    with zipfile.ZipFile(zip_buf, mode="w", compression=zipfile.ZIP_DEFLATED) as zf:
+        for p in paths:
+            if p.is_file():
+                zf.writestr(p.name, p.read_bytes())
     return zip_buf.getvalue()

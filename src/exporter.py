@@ -1,4 +1,4 @@
-"""Blueprint artifact exporter (blueprint.json, blueprint.md, and capcut_subtitles.srt)."""
+"""Blueprint artifact exporter matching the 8-part affiliate-video-director-pro deliverable."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ def render_blueprint_markdown(
     record: SavedBlueprintRecord,
     compliance_report: ComplianceReport,
 ) -> str:
-    """Render SavedBlueprintRecord into a clean copy-ready Markdown guide with Deep Product Knowledge."""
+    """Render SavedBlueprintRecord into the 8-part affiliate-video-director-pro Markdown guide."""
     bp = record.blueprint
     pa = bp.product_analysis
     pk = bp.product_knowledge
@@ -24,43 +24,48 @@ def render_blueprint_markdown(
     lines: list[str] = [
         f"# Blueprint Video Affiliate — {pa.product_name}",
         "",
+        "## 1. Ringkasan Strategi",
         f"- **Project ID:** `{record.project_id}`",
-        f"- **Kategori:** {pa.category} | **Lokasi Kontekstual:** {pa.recommended_setting_id}",
-        f"- **Platform:** `{record.platform_mode.value}` | **Durasi:** {record.duration_preset} | **Preset:** {record.talent_preset_name}",
-        f"- **Engine AI:** `{record.model_used}` | **Status Kepatuhan:** `{compliance_report.status}`",
-        f"- **Hook Angle:** {pa.hook_angle}",
-        f"- **Target Audiens:** {pa.target_audience}",
+        f"- **Tujuan & Format UGC:** `{bp.video_goal.value}` · `{bp.ugc_format.value}`",
+        f"- **Model Google Flow:** `{bp.flow_model.value}` | **Strategi Suara:** `{bp.audio_strategy.value}`",
+        f"- **Estimasi Kredit Flow:** ~{record.estimated_credits_720p} kredit (720p) / ~{record.estimated_credits_360p} kredit (Draft 360p)",
+        f"- **Kategori:** {pa.category} (`{pa.taxonomy_id}`) | **Lokasi:** {pa.recommended_setting_id}",
+        f"- **Platform:** `{record.platform_mode.value}` | **Engine AI:** `{record.model_used}` (`{record.quality_tier}`)",
+        f"- **Status Kepatuhan:** `{compliance_report.status}` | **Kemiripan Riwayat:** `{record.similarity_score:.0%}`",
     ]
-    if record.knowledge_sources:
-        lines.append("- **Sumber Product Knowledge:** " + ", ".join(record.knowledge_sources))
+    if bp.strategy_summary_id:
+        lines.extend(["", bp.strategy_summary_id])
     if record.fallback_reason:
         lines.append(f"- **Catatan Fallback:** {record.fallback_reason}")
-    if pa.price_or_promo:
-        lines.append(f"- **Harga / Promo:** {pa.price_or_promo}")
-    if pa.usp:
-        lines.append("- **Keunggulan Utama (USP):** " + "; ".join(pa.usp))
 
-    lines.extend(
-        [
-            "",
-            "---",
-            "",
-            "## Product Knowledge & Added Value (Pembeda dari Affiliator Lain)",
-        ]
-    )
-    if pk.competitor_differentiator_angle:
-        lines.append(f"- **Sudut Pembeda Kompetitor:** {pk.competitor_differentiator_angle}")
-    if pk.technical_specs_and_materials:
-        lines.append("- **Bedah Spesifikasi & Material:**")
-        for spec in pk.technical_specs_and_materials:
-            lines.append(f"  - {spec}")
-    if pk.how_it_works_or_usage_tip:
-        lines.append(f"- **Cara Kerja / Tips Pakai Pro:** {pk.how_it_works_or_usage_tip}")
-    if pk.honest_pros_and_ideal_buyer:
-        lines.append(f"- **Profil Pembeli Ideal:** {pk.honest_pros_and_ideal_buyer}")
-    if pk.top_buyer_objection_and_answer:
-        lines.append(f"- **Objection Killer (Jawaban Keraguan Pembeli):** {pk.top_buyer_objection_and_answer}")
+    # 2. Claim Ledger
+    lines.extend(["", "---", "", "## 2. Claim Ledger (Sumber Kebenaran Klaim)"])
+    if bp.claim_ledger:
+        lines.extend(["| Klaim / Spesifikasi | Sumber | Bukti | Status |", "|---|---|---|---|"])
+        for c in bp.claim_ledger:
+            st_badge = "VERIFIED" if c.verified else "PERLU DICEK USER (Karantina)"
+            lines.append(f"| {c.text} | `{c.source}` | {c.evidence} | **{st_badge}** |")
+    for note in bp.unverified_claims_notice:
+        lines.append(f"- ⚠️ {note}")
 
+    # 3. 3 Hook Variants
+    lines.extend(["", "---", "", "## 3. Tiga Varian Hook A/B/C (Tipe Berbeda)"])
+    if bp.hook_variants:
+        lines.extend(["| # | Tipe Hook | Visual 0–1 Detik | Teks Layar (<=6 Kata) | Verbal Hook |", "|---|---|---|---|---|"])
+        for idx, hv in enumerate(bp.hook_variants, start=1):
+            lines.append(
+                f"| {idx} | `{hv.hook_type.value}` | {hv.visual_hook_0_1s} | `{hv.on_screen_text_id}` | {hv.verbal_hook_id} |"
+            )
+
+    # Optional Hybrid Real Phone Capture Plan
+    if bp.hybrid_real_clips:
+        lines.extend(["", "---", "", "## Panduan Rekam HP Hybrid Real (2–3 Klip Asli)"])
+        for hc in bp.hybrid_real_clips:
+            lines.append(
+                f"- **Klip HP {hc.clip_number} ({hc.duration_sec}s):** {hc.shot_instruction_id} *(Tips: {hc.lighting_and_angle_tip_id})*"
+            )
+
+    # Setup Google Flow
     lines.extend(
         [
             "",
@@ -68,7 +73,7 @@ def render_blueprint_markdown(
             "",
             "## Step 1: Setup Google Flow (Ingredients)",
             f"- **Rasio Video:** `{fs.aspect_ratio}`",
-            "- **Upload ke Menu Ingredients di Google Flow:**",
+            "- **Checklist Ingredients:**",
         ]
     )
     for item in fs.ingredients_checklist:
@@ -77,48 +82,39 @@ def render_blueprint_markdown(
     lines.extend(
         [
             "",
-            f"**Storyboard Contact Sheet Grid Prompt ({fs.storyboard_grid_layout} — Nano Banana / Flow Image Mode):**",
+            f"**Storyboard Contact Sheet Grid Prompt ({fs.storyboard_grid_layout} — Nano Banana):**",
             "```text",
             fs.storyboard_grid_prompt_en,
             "```",
             "",
-            "**Start-to-End Frame Prompt (Kontrol Gerak Presisi):**",
+            "**Frames First + Last Prompt (Veo 3.1 State Change):**",
             "```text",
             fs.start_to_end_prompt_en,
             "```",
             "",
-            "**Checklist Internal Product Authority (Jangan ditempel ke prompt Flow):**",
-            "```text",
-            fs.exact_product_geometry_lock_en,
-            "```",
-            "",
-            "**Acuan Lokasi & Cahaya Master Frame:**",
-            "```text",
-            fs.locked_visual_bible_en,
-            "```",
-            "",
             "---",
+            "",
+            "## 4. Shot List & Prompt per Klip",
         ]
     )
 
     for s in bp.scenes:
-        step_num = s.scene_number + 1
         wc = count_words(s.vo_script_id)
         lines.extend(
             [
                 "",
-                f"## Step {step_num}: Scene {s.scene_number} ({s.role}) — {s.duration_sec}s",
-                f"- **Tombol di Google Flow:** `{s.flow_action}`",
-                f"- **Continuity Bridge:** {s.continuity_note}",
+                f"### Klip {s.scene_number} ({s.role}) — {s.duration_sec}s · Model `{s.flow_model.value}`",
+                f"- **Langkah Scenebuilder:** `{s.flow_action}` | **Shot ID:** `{s.shot_id}` (`risk={s.action_risk_level}`)",
+                f"- **Continuity:** {s.continuity_note}",
                 "",
-                "**Keyframe Image Prompt (Nano Banana / Flow Image Mode):**",
+                "**Keyframe Image Prompt (Nano Banana):**",
                 "```text",
                 s.keyframe_image_prompt_en,
                 "```",
                 "",
                 *(
                     [
-                        "**Prompt Google Flow + Suara & Script Indonesia (Default):**",
+                        "**Prompt Lengkap Google Flow + Audio:**",
                         "```text",
                         s.flow_voice_prompt_en,
                         "```",
@@ -127,7 +123,7 @@ def render_blueprint_markdown(
                     if s.flow_voice_prompt_en
                     else []
                 ),
-                "**Prompt Google Flow Video (Visual Saja — EN):**",
+                "**Prompt Visual Ringkas (EN):**",
                 "```text",
                 s.flow_prompt_en,
                 "```",
@@ -135,26 +131,26 @@ def render_blueprint_markdown(
                 "```text",
                 s.vo_script_id,
                 "```",
-                f"**Headline Layar CapCut:** `{s.on_screen_text_id}`",
+                f"**Teks Layar Safe-Zone:** `{s.on_screen_text_id}`",
             ]
         )
 
-    final_step = len(bp.scenes) + 2
+    # 5 & 6. CapCut Finishing, Caption, Pinned Comment
     lines.extend(
         [
             "",
             "---",
             "",
-            f"## Step {final_step}: Paket Finishing CapCut, Pinned Comment & Upload",
+            "## 5 & 6. CapCut Finishing, Caption & Pinned Comment",
             "",
-            "**Full VO Script (Siap Rekam / TTS CapCut):**",
+            "**Full VO Script:**",
             "```text",
             cf.full_vo_script_id,
             "```",
-            f"- **Saran Vibe BGM:** {cf.bgm_vibe_suggestion}",
-            f"- **Tips Pacing & Editing CapCut:** {cf.pacing_tips}",
+            f"- **BGM:** {cf.bgm_vibe_suggestion}",
+            f"- **Editing CapCut:** {cf.pacing_tips}",
             "",
-            "**Pinned Comment FAQ (Tempel di Komentar Pertama untuk Dongkrak Konversi):**",
+            "**Pinned Comment (Spek Terverifikasi + FAQ):**",
             "```text",
             pk.pinned_comment_faq_id,
             "```",
@@ -175,13 +171,30 @@ def render_blueprint_markdown(
                 "```",
             ]
         )
-    lines.extend(
-        [
-            "",
-            f"> **Kepatuhan Wajib:** {cf.compliance_reminder}",
-            "",
-        ]
-    )
+
+    # 7. Upload Checklist
+    lines.extend(["", "---", "", "## 7. Checklist Upload & Anti-Ban"])
+    for item in bp.upload_checklist_id:
+        lines.append(f"- [ ] {item}")
+    lines.append(f"\n> **Kepatuhan Wajib:** {cf.compliance_reminder}")
+
+    # 8. QC Scorecard
+    if bp.qc_scorecard is not None:
+        qc = bp.qc_scorecard
+        lines.extend(
+            [
+                "",
+                "---",
+                "",
+                f"## 8. QC Scorecard — `{qc.total_score}/100` ({'LULUS' if qc.passed_gate else 'PERLU PERBAIKAN'})",
+                "| Area | Skor | Alasan | Saran Perbaikan |",
+                "|---|---|---|---|",
+            ]
+        )
+        for a in qc.areas:
+            lines.append(f"| {a.area} | `{a.score}/{a.max_score}` | {a.reason} | {a.fix_hint or '-'} |")
+
+    lines.append("")
     return "\n".join(lines)
 
 

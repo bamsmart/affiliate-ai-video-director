@@ -17,7 +17,6 @@ from src.schemas import (
     TalentSavedProfile,
 )
 
-LEGACY_PROFILE_FILENAME = "talent_profile.json"
 PRESETS_FILENAME = "talent_presets.json"
 AVATAR_PHOTO_FILENAME = "avatar_photo.jpg"
 
@@ -174,14 +173,3 @@ def save_talent_profile(
         profile_dir,
     )
     return updated
-
-
-def set_active_preset(
-    preset_id: str,
-    profile_dir: str | Path = "profile",
-) -> TalentSavedProfile:
-    col = load_preset_collection(profile_dir)
-    if any(p.preset_id == preset_id for p in col.presets):
-        col = col.model_copy(update={"active_preset_id": preset_id})
-        save_preset_collection(col, profile_dir)
-    return load_talent_profile(profile_dir)

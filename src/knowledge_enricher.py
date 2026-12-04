@@ -1,4 +1,4 @@
-"""Product Knowledge Enricher: extracts specs from brand/review URLs, JSON-LD, web snippets, & pasted specs."""
+"""Product Knowledge Enricher & Claim Ledger Builder with Web Snippet Quarantine (T11)."""
 
 from __future__ import annotations
 
@@ -14,6 +14,8 @@ from typing import Any
 import certifi
 import requests
 
+from src.schemas import BlueprintResponse, ClaimItem
+
 MAX_FETCH_BYTES = 512 * 1024  # 512 KB cap to prevent OOM DoS on Cloud
 MAX_REDIRECTS = 3
 _BLOCKED_HOSTNAMES = {"localhost", "metadata.google.internal"}
@@ -28,6 +30,9 @@ USER_AGENT = (
 @dataclass
 class KnowledgeContext:
     combined_text: str = ""
+    verified_text: str = ""
+    quarantined_web_text: str = ""
+    claim_ledger: list[ClaimItem] = field(default_factory=list)
     sources_used: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
 
@@ -198,7 +203,6 @@ def _validate_public_url(url: str) -> tuple[bool, str]:
     if host in _BLOCKED_HOSTNAMES or any(host.endswith(sfx) for sfx in _BLOCKED_SUFFIXES):
         return False, "Akses ke alamat internal atau lokal ditolak demi keamanan."
 
-    # Check IP literals without needing DNS
     try:
         ip_lit = ipaddress.ip_address(host)
     except ValueError:
@@ -209,7 +213,6 @@ def _validate_public_url(url: str) -> tuple[bool, str]:
             return False, "Akses ke alamat IP privat atau lokal ditolak demi keamanan."
         return True, ""
 
-    # Resolve hostname DNS and verify all returned A/AAAA records are public
     try:
         addr_infos = socket.getaddrinfo(host, None)
     except socket.gaierror:
@@ -247,10 +250,7 @@ def _read_bounded_text(resp: requests.Response, max_bytes: int = MAX_FETCH_BYTES
 
 
 def fetch_url_product_knowledge(url: str, timeout_sec: float = 8.0) -> tuple[str, str]:
-    """Fetch public product/brand webpage knowledge safely with SSRF, redirect, and size guards.
-
-    Returns `(extracted_text, status_message)`.
-    """
+    """Fetch public product/brand webpage knowledge safely with SSRF, redirect, and size guards."""
     clean_url = url.strip()
     if not clean_url:
         return "", ""
@@ -325,21 +325,20 @@ def fetch_url_product_knowledge(url: str, timeout_sec: float = 8.0) -> tuple[str
 
 
 def search_public_web_snippets(query: str, timeout_sec: float = 5.0) -> str:
-    """Fetch lightweight public product reference snippets when a search query is available."""
+    """Fetch lightweight public product reference snippets (quarantined as unverified in T11)."""
     q = query.strip()
     if len(q) < 4:
         return ""
     try:
         resp = requests.get(
             "https://html.duckduckgo.com/html/",
-            params={"q": f"{q} fitur spesifikasi kelebihan kekurangan review"},
+            params={"q": f"{q} spesifikasi fitur review"},
             headers={"User-Agent": USER_AGENT},
             timeout=timeout_sec,
             verify=certifi.where(),
         )
         if resp.status_code != 200:
             return ""
-        # Extract snippet text cleanly without heavy dependencies
         snippets = re.findall(
             r'class="result__snippet"[^>]*>(.*?)</a>|class="result__snippet"[^>]*>(.*?)</td>',
             resp.text,
@@ -357,45 +356,223 @@ def search_public_web_snippets(query: str, timeout_sec: float = 5.0) -> str:
         return ""
 
 
+def _split_atomic_claims(raw_text: str, max_items: int = 8) -> list[str]:
+    if not raw_text or not raw_text.strip():
+        return []
+    cleaned = re.sub(r"^FITUR UTAMA WAJIB DIBEDAH[^:]*:\s*", "", raw_text.strip(), flags=re.IGNORECASE)
+    parts = re.split(r"[\n•;|]+|(?<=[.!?])\s+", cleaned)
+    items: list[str] = []
+    for p in parts:
+        line = re.sub(r"^[-*•\d.)\s]+", "", p).strip()
+        if len(line) < 4:
+            continue
+        if len(line) > 160:
+            line = line[:157].rstrip() + "..."
+        if line not in items:
+            items.append(line)
+        if len(items) >= max_items:
+            break
+    return items
+
+
+def build_claim_ledger_from_sources(
+    raw_specs_text: str = "",
+    url_extracted_text: str = "",
+    user_note: str = "",
+    web_snippets: str = "",
+    label_facts: list[str] | None = None,
+) -> list[ClaimItem]:
+    """Construct Claim Ledger separating verified facts from quarantined web snippets (T11)."""
+    ledger: list[ClaimItem] = []
+    seen_low: set[str] = set()
+
+    def _add(text: str, source: str, evidence: str, verified: bool) -> None:
+        key = re.sub(r"\s+", " ", text.lower()).strip()
+        if not key or key in seen_low:
+            return
+        seen_low.add(key)
+        ledger.append(
+            ClaimItem(
+                text=text.strip(),
+                source=source,  # type: ignore[arg-type]
+                evidence=evidence.strip()[:140],
+                verified=verified if source != "riset_web" else False,
+            )
+        )
+
+    for lf in label_facts or []:
+        if lf and lf.strip():
+            _add(lf, "label_foto", "Terlihat pada foto/label kemasan produk", True)
+
+    for item in _split_atomic_claims(raw_specs_text, max_items=6):
+        _add(item, "listing", "Deskripsi/spesifikasi toko yang ditempel pengguna", True)
+
+    for item in _split_atomic_claims(url_extracted_text, max_items=5):
+        _add(item, "listing", "Halaman produk resmi (URL)", True)
+
+    for item in _split_atomic_claims(user_note, max_items=4):
+        _add(item, "catatan_user", "Catatan produk dari pengguna", True)
+
+    for item in _split_atomic_claims(web_snippets, max_items=4):
+        _add(item, "riset_web", "Snippet publik DuckDuckGo (KARANTINA — perlu dicek user)", False)
+
+    return ledger
+
+
+_NUMERIC_UNIT_RE = re.compile(
+    r"\b\d+(?:[.,]\d+)?\s*(?:%|persen|ml|mili|gr|gram|kg|kilo|mg|cm|sentimeter|mm|jam|hari|minggu|bulan|tahun|watt|mah|liter|pcs|posisi|lapis)\b",
+    re.IGNORECASE,
+)
+
+
+def reconcile_blueprint_claim_ledger(
+    bp: BlueprintResponse,
+    external_ledger: list[ClaimItem] | None = None,
+) -> BlueprintResponse:
+    """Merge Claim Ledger, quarantine unverified web claims, and flag unbacked numeric claims in VO (T11)."""
+    merged: list[ClaimItem] = []
+    seen: set[str] = set()
+
+    for c in [*(external_ledger or []), *bp.claim_ledger]:
+        is_verified = c.verified and c.source in ("label_foto", "listing", "catatan_user")
+        norm = re.sub(r"\s+", " ", c.text.lower()).strip()
+        if not norm or norm in seen:
+            continue
+        seen.add(norm)
+        merged.append(c.model_copy(update={"verified": is_verified}))
+
+    if not merged:
+        # Seed baseline claims from technical_specs_and_materials as label_foto/listing only if non-invented
+        for spec in bp.product_knowledge.technical_specs_and_materials[:4]:
+            merged.append(
+                ClaimItem(
+                    text=spec,
+                    source="label_foto",
+                    evidence="Diekstrak dari visual kemasan / input produk",
+                    verified=True,
+                )
+            )
+
+    verified_corpus = " ".join(
+        f"{c.text} {c.evidence}" for c in merged if c.verified
+    ).lower()
+    verified_numbers = set(
+        re.findall(r"\d+(?:[.,]\d+)?", verified_corpus)
+    )
+    word_num_map = {
+        "satu": "1",
+        "dua": "2",
+        "tiga": "3",
+        "empat": "4",
+        "lima": "5",
+        "enam": "6",
+        "tujuh": "7",
+        "delapan": "8",
+        "sembilan": "9",
+        "sepuluh": "10",
+        "tiga puluh": "30",
+        " lima ": "5",
+    }
+    for w_str, digit in word_num_map.items():
+        if digit in verified_numbers:
+            verified_corpus += f" {w_str} "
+
+    notices: list[str] = list(bp.unverified_claims_notice)
+    for c in merged:
+        if not c.verified:
+            msg = f"Perlu dicek user ({c.source}): {c.text}"
+            if msg not in notices:
+                notices.append(msg)
+
+    # Check numeric unit claims in VO against verified ledger
+    for sc in bp.scenes:
+        vo_low = sc.vo_script_id.lower()
+        for m in _NUMERIC_UNIT_RE.finditer(vo_low):
+            phrase = m.group(0)
+            nums = re.findall(r"\d+(?:[.,]\d+)?", phrase)
+            if nums and verified_numbers and not any(n in verified_numbers for n in nums):
+                warn = f"Angka pada Scene {sc.scene_number} ('{phrase}') belum ditemukan di sumber terverifikasi — cek kemasan/listing."
+                if warn not in notices:
+                    notices.append(warn)
+
+    return bp.model_copy(
+        update={
+            "claim_ledger": merged,
+            "unverified_claims_notice": notices,
+        }
+    )
+
+
 def gather_product_knowledge_context(
     product_url: str = "",
     raw_specs_text: str = "",
     auto_web_search: bool = True,
     search_hint: str = "",
+    product_name_query: str = "",
 ) -> KnowledgeContext:
-    """Combine URL extraction, pasted store specifications, and optional public web snippets."""
-    blocks: list[str] = []
+    """Combine verified store specs/URL with quarantined web snippets using product name query (T11)."""
+    verified_blocks: list[str] = []
+    quarantined_blocks: list[str] = []
     sources: list[str] = []
     warnings: list[str] = []
+    url_text = ""
+    web_snips = ""
 
     if raw_specs_text and raw_specs_text.strip():
-        blocks.append("=== SPESIFIKASI / DESKRIPSI PRODUK DARI PENGGUNA ===\n" + raw_specs_text.strip()[:4000])
+        verified_blocks.append(
+            "=== [VERIFIED: LISTING/SPESIFIKASI TOKO] ===\n" + raw_specs_text.strip()[:4000]
+        )
         sources.append("Deskripsi/Spesifikasi Toko")
 
     if product_url and product_url.strip():
         url_text, msg = fetch_url_product_knowledge(product_url)
         if url_text:
-            blocks.append(f"=== DATA DARI WEBSITE ({product_url.strip()}) ===\n{url_text}")
+            verified_blocks.append(f"=== [VERIFIED: WEBSITE RESMI ({product_url.strip()})] ===\n{url_text}")
             sources.append(f"Website ({urllib.parse.urlparse(product_url.strip()).netloc})")
         elif msg:
             warnings.append(msg)
 
-    query_seed = search_hint.strip()
+    # T11: Prefer analyzed/explicit product_name_query over generic user promo note
+    query_seed = product_name_query.strip()
     if not query_seed and product_url.strip():
-        # Derive readable product keywords from URL slug even if marketplace HTML is login-gated!
         path_slug = urllib.parse.unquote(urllib.parse.urlparse(product_url.strip()).path)
         slug_words = re.sub(r"[-_/?.=0-9]+", " ", path_slug).strip()
         if len(slug_words) >= 6:
             query_seed = slug_words[:80]
+    if not query_seed:
+        # Strip promo words if falling back to search_hint
+        cleaned_hint = re.sub(
+            r"\b(?:promo|diskon|gratis\s+ongkir|voucher|murah|flash\s+sale|stok\s+\w+)\b",
+            "",
+            search_hint,
+            flags=re.IGNORECASE,
+        ).strip(" —-,")
+        query_seed = cleaned_hint[:80]
 
     if auto_web_search and query_seed:
         web_snips = search_public_web_snippets(query_seed)
         if web_snips:
-            blocks.append(f"=== REFERENSI REVIEW & SPEK PUBLIK WEB ({query_seed}) ===\n{web_snips}")
-            sources.append("Riset Web Publik")
+            quarantined_blocks.append(
+                f"=== [UNVERIFIED / KARANTINA RISET WEB ({query_seed}) — JANGAN MASUKKAN ANGKA/SPEK KE VO KECUALI ADA DI SUMBER VERIFIED] ===\n{web_snips}"
+            )
+            sources.append("Riset Web Publik (Karantina)")
+
+    ledger = build_claim_ledger_from_sources(
+        raw_specs_text=raw_specs_text,
+        url_extracted_text=url_text,
+        user_note=product_name_query or search_hint,
+        web_snippets=web_snips,
+    )
+
+    verified_str = "\n\n".join(verified_blocks).strip()
+    quarantined_str = "\n\n".join(quarantined_blocks).strip()
+    all_blocks = [b for b in (verified_str, quarantined_str) if b]
 
     return KnowledgeContext(
-        combined_text="\n\n".join(blocks).strip(),
+        combined_text="\n\n".join(all_blocks).strip(),
+        verified_text=verified_str,
+        quarantined_web_text=quarantined_str,
+        claim_ledger=ledger,
         sources_used=sources,
         warnings=warnings,
     )

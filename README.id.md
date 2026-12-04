@@ -1,34 +1,63 @@
-🌐 [English](README.md) | **Bahasa Indonesia** · 📖 **Panduan:** [User Guide (EN)](docs/USER_GUIDE.md) | [Panduan Pengguna (ID)](docs/USER_GUIDE.id.md)
+🌐 [English](README.md) | **Bahasa Indonesia** · 📖 **Dokumen:** [Panduan (ID)](docs/USER_GUIDE.id.md) | [User Guide (EN)](docs/USER_GUIDE.md) | [Flow Playbook](docs/GOOGLE_FLOW_PROMPT_PLAYBOOK.md) | [Sumber Kebijakan](docs/POLICY_SOURCES.md)
 
 # Affiliate AI Video Director
 
-**Studio `1× Copy-Paste` Berkelas Komersial (Laptop-First & Cloud-Mobile)** untuk alur kerja produksi video affiliate **Hybrid (`App → Google Flow → CapCut`)** pada Shopee Video & TikTok Shop Indonesia.
+![Python 3.11+](https://img.shields.io/badge/python-3.11%2B%20(3.12%20disarankan)-3776AB?logo=python&logoColor=white)
+![Streamlit](https://img.shields.io/badge/Streamlit-Studio%20UI-FF4B4B?logo=streamlit&logoColor=white)
+![Google Flow](https://img.shields.io/badge/Google%20Flow-Omni%201.2%20%2B%20Veo%203.1-4285F4?logo=google&logoColor=white)
+![Compliance](https://img.shields.io/badge/Policy%20Gate-TikTok%20Shop%20ID%20%26%20Shopee%20ID-00A86B)
+![Tests](https://img.shields.io/badge/pytest-passing-brightgreen)
 
-Aplikasi ini tidak membuang *resource* untuk render video di backend. Sebagai gantinya, sistem bertugas sebagai **Senior AI Video Director, UGC Creator & Scriptwriter Specialist** — menghasilkan **1 kotak prompt siap tempel (`1× Copy-Paste`)** dengan wajah **Avatar `@me`**, kunci produk **`@ProductAuthority`**, dan **suara Bahasa Indonesia natural yang menjelaskan produk**, lengkap dengan alur narasi emosional serta **Mode Pro opsional** (`Storyboard Grid`, `Auto-Splitter ZIP`, `Start-to-End Frame`, MP3 & `.SRT` CapCut).
+**Studio Perencana & Prompt Video Affiliate Aman Kebijakan** untuk **Shopee Video & TikTok Shop Indonesia** (`App → Google Flow → CapCut`), ditenagai sistem direktur tunggal [`affiliate-video-director-pro`](.agents/skills/affiliate-video-director-pro/SKILL.md).
 
-> 📖 **Butuh panduan operasional harian langkah demi langkah untuk Laptop & HP?** Baca [Panduan Pengguna Komersial (Bahasa Indonesia)](docs/USER_GUIDE.id.md) atau [Commercial User Guide (English)](docs/USER_GUIDE.md).
+Tanpa membebani server lokal untuk render video, aplikasi ini bertindak sebagai **AI Video Director, Scriptwriter, dan Gerbang Kepatuhan** — mengubah foto produk & spesifikasi toko menjadi naskah Bahasa Indonesia terverifikasi, **3 varian Hook A/B/C**, **QC Scorecard `0–100`**, serta prompt siap tempel untuk **Google Flow** (**Gemini Omni Flash 1.2** & **Veo 3.1**) dan **CapCut**. **Berjalan di kuota gratis (*free tier*) secara default** (kuota gratis Gemini API / fallback OpenRouter `:free`, ditambah **Mode Demo Offline** tanpa API key).
 
 ---
 
-## Fitur & Keunggulan Utama
+## Untuk Siapa Aplikasi Ini?
 
-1. **Studio `1× Copy-Paste` Anti-Bingung (Default `15 Detik Utuh` + Avatar & Suara Indonesia)**
-   - Upload foto produk (1–4 sudut) + upload **Foto Avatar Anda 1 kali saja** (`profile/avatar_photo.jpg` otomatis tersimpan persisten).
-   - Tersedia pilihan cepat **`15 detik utuh` (*default*)** dan **`8 detik`**: mode `15s` menggabungkan naskah adegan 1–3 (*Hook → Solusi Produk → Before vs After + CTA*) mengikuti **rumus resmi 6 bagian Google Flow (Veo 3.1)** (`[Subjek & Aksi Spesifik] + [Lingkungan/Latar] + [Kamera & Sudut] + [Pencahayaan & Gaya Visual] + [Kalimat Audio: terpisah]`) dengan normalisasi satuan lisan (`150kg` → `150 kg`, `5%` → `5 persen`) dan `"no looping"`.
-   - Dilengkapi indikator langsung **Pacing VO 15s** (jumlah kata & perkiraan detik), lipatan **`Edit cepat naskah suara (0 kuota AI)`** untuk revisi instan tanpa buang kuota API, tombol **`Buka Google Flow`**, pemulihan gambar saat membuka Riwayat, dan audio gratis **`edge-tts`** mode **`Otomatis sesuai Avatar`** (`ArdiNeural` / `GadisNeural` + durasi MP3 aktual).
-2. **Storyboard Narasi Emosional Bernilai Tambah (`ugc-director-prompt-studio`)**
-   - Mengungguli affiliator biasa (yang cuma membaca judul produk) dengan alur konversi terstruktur di `COMMERCIAL_DIRECTOR_SYSTEM_PROMPT` & `.agents/skills/ugc-director-prompt-studio/`:
-     **Sentuh Emosi & Painful Nyata → Apa yang Di-Solve (Solusi & Bukti Bahan) → Kontras Before vs After yang Aman → Objection Killer → CTA Platform**.
-3. **Kunci Anti-Halu Minimalis & Blocking Pintar per Kategori (`@ProductAuthority` + `@me`)**
-   - `src/blueprint_engine.py` menyesuaikan framing & gestur aman per kategori (kursi/furnitur/tas memakai **`medium shot`** + duduk/tepuk sisi penyangga; skincare & tumbler/gadget memakai **`medium close-up`** + genggaman/tilt cahaya), menyinkronkan *ambience* latar (`outdoor breeze` vs `indoor room`), memangkas pengulangan kalimat (`_dedupe_vo_sentences()`), serta membuang kata kerja pemicu halu (`walks toward`, `folding`/`unfolding`, deskripsi warna/part).
-4. **Mode Pro Opsional (`Visual Storyboard Grid`, `Auto-Splitter ZIP`, `Start-to-End Frame`, `Cropper`)**
-   - Tersimpan rapi di lipatan tertutup **Alat tambahan → Mode Pro** agar pemula tetap fokus, sementara pengguna lanjutan bisa menyalin prompt **Contact Sheet Grid (`2x2` / `3x2` / `3x3`)**, memotong gambar Grid otomatis menjadi `keyframe_1..N.jpg` + ZIP (`split_storyboard_grid()` & `build_frames_zip()`), atau mengatur ulang *slider crop* screenshot HP.
-5. **Efisiensi Nol Biaya Tambahan & Hybrid AI Routing (`Gemini → OpenRouter Gratis → Demo Offline`)**
-   - `src/prompts.py` & `src/service.py` memadatkan schema JSON (~35% hemat token) dan membersihkan/mengecilkan gambar Vision LLM (`896px`) tanpa mengurangi resolusi tajam `ProductAuthority.jpg` (`1440px`), diperkaya `src/knowledge_enricher.py` (`JSON-LD`, proteksi SSRF, batas 3 *redirect*, batas 512 KB).
-   - Memprioritaskan **Google Gemini API** (`gemini-2.5-flash` → `gemini-2.5-flash-lite` → `gemini-2.5-pro`) dengan failover cepat (`OpenRouterClient._is_fail_fast_error()` pada error `429`/`404`) ke model `:free` **OpenRouter**, plus **Mode Demo Offline** tanpa API key.
-6. **Tampilan Ganda Laptop (`2-Kolom`) / HP (`1-Kolom`), Web BYOK Open-Source & Auto-Sanitize**
-   - Siap dibagikan ke publik/LinkedIn sebagai aplikasi *open-source*: panel **BYOK (*Bring Your Own Key*) di halaman utama** memungkinkan tiap pengunjung menempelkan **Gemini** / **OpenRouter API key** gratis mereka sendiri hanya di memori sesi browser (tidak pernah disimpan ke `.env`/GitHub) atau langsung mencoba **Mode Demo Gratis** dalam 1 klik.
-   - Fitur **Auto-Sanitize (`src/compliance.py` + `src/service.py`)** otomatis memperhalus klaim berisiko `BLOCKED` (*klaim medis, `auto kurus`, `bebas jerawat total`, `chat wa`/`dm ig`, harga palsu*) sekaligus menyusun ulang prompt suara ke status `SAFE`; dilengkapi gerbang **`APP_PIN`** (*constant-time* `hmac.compare_digest`), batas unggahan (`4` gambar / `10 MB`), dan `redact_secrets`.
+- **Kreator Affiliate Pemula & Harian:** Ubah foto produk bersih + deskripsi etalase menjadi naskah aman kebijakan, prompt Google Flow, caption, dan *pinned comment* dalam waktu kurang dari 2 menit.
+- **Penjual Kategori Sensitif (Skincare, Suplemen, Makanan, Pakaian, Ibu & Bayi):** Gunakan mode **Hybrid Real** (2–3 klip tangan/suara asli dari HP + *cutaway* AI) agar tetap otentik dan terhindar dari pembatasan AIGC maupun risiko komisi.
+- **Tim & Operator Affiliate:** Pantau batas 7 hari *Content Posting Limit*, jaga keunikan naskah & shot lintas sesi, serta masukkan metrik konversi & komisi cair kembali ke generator.
+
+---
+
+## 🚀 Mulai dalam 3 Langkah (Bisa Dicoba Tanpa API Key)
+
+1. **Buka aplikasi** di lokal (`streamlit run app.py`) atau Streamlit Community Cloud, lalu klik **`Coba mode demo gratis`** pada panel API Key teratas — atau tempel Gemini / OpenRouter API key gratis Anda.
+2. **Upload 1 foto produk utuh berlatar bersih** (dan centang persetujuan izin wajah dewasa bila memakai foto avatar `@me`).
+3. **Klik `Buat Prompt & Blueprint Siap Pakai`** → periksa tabel **Claim Ledger** & **Skor QC** → salin prompt ke [Google Flow](https://labs.google/fx/tools/flow).
+
+> **Akses dari HP (`Mobile / HP`):** Buka URL Streamlit Cloud di Chrome/Safari HP, buka **Sidebar → Pengaturan aplikasi**, lalu pilih **`Mobile / HP (1-Kolom)`**.
+> **Catatan Mode Demo Offline:** Berjalan 100% tanpa koneksi/kuota API menggunakan templat deterministik per kategori sehingga Anda dapat menguji seluruh alur UI, Claim Ledger, Auto-Splitter Grid, ekspor `.SRT`, dan Gerbang Kepatuhan sebelum memasang API key.
+
+<details>
+<summary><b>🎬 Lihat Contoh Output Nyata (Prompt Omni Flash 1.2 + 3 Varian Hook)</b></summary>
+
+**Prompt Siap Tempel Google Flow (`Gemini Omni Flash 1.2`, 15 dtk, Frasa Positif Resmi Google):**
+```text
+Featuring @me Indonesian female presenter presents @ProductAuthority clearly in the first second facing camera (0-3s), holds the bottle near shoulder height and tilts it gently so soft morning light highlights the authentic label while speaking naturally (3-9s), and finishes with a genuine closing nod while holding it steady in crisp center focus, set in a warm wooden Indonesian bedroom vanity table beside morning window light. Continuous 15-second 9:16 vertical medium close-up with smooth continuous single-take pacing, handheld smartphone shot with subtle natural sway. Soft morning window daylight, photorealistic UGC smartphone style. Audio: She says in natural casual Indonesian: Sebelum beli serum harian, wajib cek satu detail penting ini dulu. Di LumiGlass Niacinamide, label kemasan Niacinamide 5 persen dan Ceramide NP bikin pemakaian pagi terasa ringkas. Detail ukurannya aku taruh di komentar, produknya di Keranjang Oranye. Isolated dialogue with subtle natural indoor room ambience only. Clean unbranded background, plain surfaces, blank screens.
+```
+
+**3 Varian Hook Berbeda Tipe (Gunakan Body Sama untuk Uji A/B):**
+- `specific_number` — Teks Layar: `Spek nyata 5%` · VO: *"Punya spek 5 persen, ini alasan LumiGlass Niacinamide fungsional banget."*
+- `criteria_warning` — Teks Layar: `Cek ini sebelum beli!` · VO: *"Sebelum beli LumiGlass Niacinamide, wajib cek satu detail penting ini dulu."*
+- `pain_mirror` — Teks Layar: `Sering ngalamin ini juga?` · VO: *"Sering kesel karena tekstur serum terlalu kental bikin sunscreen menggumpal?"*
+</details>
+
+---
+
+## Kapabilitas Utama
+
+| Fitur | Manfaat Utama | Rujukan |
+| :--- | :--- | :--- |
+| **Profil Model Google Flow & Estimator Kredit** | Mendukung **Gemini Omni Flash 1.2** (`3–15` detik klip bicara, maks 7 referensi, *Characters*) dan **Veo 3.1 Fast/Quality** (Ingredients `8` detik, `First + Last Frame` `4/6/8` detik, rantai `Save frame -> Start frame` di Scenebuilder), lengkap dengan estimasi kredit `720p` vs draft `360p`. | [Flow Playbook](docs/GOOGLE_FLOW_PROMPT_PLAYBOOK.md) |
+| **Compliance-by-Design Indonesia (Naskah + Visual + Identitas)** | Memeriksa naskah Indonesia **sekaligus** prompt visual Inggris terhadap aturan AIGC TikTok Shop ID (Okt 2026), Shopee Video ID, & BPOM No. 18/2024. Memblokir pembandingan merendahkan produk lain, *before-after* sensitif, efek wajah/tubuh AI, cerita krisis fiktif, persona dokter/nakes, dan anak `<18` tahun. **Mengunci tombol salin saat `BLOCKED`.** | [Sumber Kebijakan](docs/POLICY_SOURCES.md) |
+| **Claim Ledger & Karantina Snippet Web** | Melacak sumber setiap spesifikasi (`label_foto`, `listing`, `catatan_user` = `VERIFIED`). Hasil pencarian web publik dikarantina (`verified=false`) agar tidak masuk ke VO tanpa verifikasi. | `src/knowledge_enricher.py` |
+| **LLM 2 Tahap (`gemini-3.8-flash`) + Juri QC `0–100`** | Tahap 1 (`temp=0.2`) mengekstrak fakta & Claim Ledger; Tahap 2 (`temp=0.72`) merancang **3 tipe hook berbeda**; Tahap 3 menilai **7 area QC (`0–100`)**, menjaga tempo `<= 2,3 kata/detik`, dan menampilkan peringatan jujur bila jatuh ke model fallback `:free` kecil. | `src/qc_engine.py`, `src/llm_client.py` |
+| **15 Taksonomi Kategori, 12 Format UGC & Mesin Variasi** | Menyesuaikan *framing* & aksi aman pada 15 kategori (mis. jatuh kain pada pakaian, wajib tangan dewasa pada mainan/bayi), 12 format UGC, dan `shot_library.yaml`. Riwayat lintas sesi dikunci memakai **hash SHA-256 gambar + URL + nama produk** (merotasi otomatis bila kemiripan `> 0,70`). | `src/taxonomy_and_formats.py` |
+| **Pipeline Ingredient Bersih & Mode Hybrid Real** | Mengekspor multi-sudut produk sebagai **file referensi terpisah** (mencegah produk ganda di 1 frame), mendeteksi banner promo seller, memotong Storyboard Grid menjadi `.zip`, dan menyusun daftar rekam HP asli (**Hybrid Real**). | `src/image_prep.py` |
+| **Perencana Posting Anti-Ban & Loop Komisi** | Memantau log unggahan 7 hari (peringatan sebelum batas `5 video non-interaktif / 7 hari` TikTok & anti-spam harian Shopee), impor CSV metrik (`70% exploit / 30% explore`), serta deteksi komisi Rp 0 pada video Full AI. | `src/posting_planner.py`, `src/performance_store.py` |
 
 ---
 
@@ -36,15 +65,20 @@ Aplikasi ini tidak membuang *resource* untuk render video di backend. Sebagai ga
 
 ```mermaid
 flowchart TD
-    IN["Input 1 Langkah (Foto Produk + Foto Avatar Tersimpan + Opsional Pengaturan Tambahan)"]
-    --> ENR["Product Knowledge Enricher (JSON-LD + SSRF Guard + Spek Toko + Riset Web)"]
-
-    ENR --> LLM["Hybrid LLM Router (Gemini Utama -> Fallback OpenRouter :free -> Demo Offline)"]
-
-    LLM --> ENG["Blueprint Engine (Narasi Emosional + Prompt Suara 15d Utuh / 8d + Kunci Anti-Halu + Audit Kepatuhan)"]
-
-    ENG --> FLOW["Google Flow 9:16 (1x Copy-Paste + Upload Produk & Avatar -> Video 15s) atau Mode Pro Grid Auto-Split"]
-    FLOW --> CAP["Upload & Finishing (Opsional MP3/SRT CapCut + Caption + Pinned Comment FAQ + Label Konten AI)"]
+    IN["Upload Packshot Produk + Spesifikasi Toko + Gerbang Izin Wajah"] --> KEY{"Mode Koneksi?"}
+    KEY -- "BYOK / .env" --> S1["Tahap 1 Analisis Faktual (gemini-3.8-flash, temp 0.2)<br/>Taksonomi 15 Kategori + Claim Ledger Verified"]
+    KEY -- "Tanpa Key" --> DEMO["Mode Demo Offline<br/>Templat Deterministik per Kategori & Format"]
+    S1 --> S2["Tahap 2 Direktur Kreatif (temp 0.72)<br/>12 Format UGC + 3 Varian Hook + Mesin Variasi"]
+    DEMO --> COMP
+    S2 --> COMP["Gerbang Kepatuhan & Juri QC 0-100<br/>Cek Naskah + Visual + Anak/Nakes/Izin Wajah"]
+    COMP --> MODE{"Alur Produksi?"}
+    MODE -- "Direct / Omni 1.2" --> FLOW["Render Google Flow<br/>Omni 1.2 (3-15d) atau Veo 3.1 (8d + Scenebuilder)"]
+    MODE -- "Pro Storyboard" --> GRID["Nano Banana Grid -> Auto-Split Keyframes ZIP -> Frames to Video"]
+    MODE -- "Hybrid Real" --> HYB["2-3 Klip HP Asli + AI Lifestyle Cutaway"]
+    FLOW --> CAP["Finishing CapCut (1 Sumber Suara: Suara Asli / Suara Flow / edge-tts MP3+SRT)"]
+    GRID --> CAP
+    HYB --> CAP
+    CAP --> PUB["Upload Aman (Toggle Konten AI + Pinned Spek + Log Posting 7 Hari & Komisi)"]
 ```
 
 ---
@@ -53,75 +87,84 @@ flowchart TD
 
 | Path | Peran |
 | :--- | :--- |
-| `app.py` | Antarmuka Studio `1× Copy-Paste` (Laptop 2-Kolom & Mobile 1-Kolom), pemilih klip `15s`/`8s`, `APP_PIN`, & lipatan Mode Pro |
-| `config.yaml` | Daftar endpoint & prioritas model Gemini, OpenRouter (`free_router`, `budget_pro`), suara TTS, dan path |
-| `requirements.txt` | Dependensi runtime ringan untuk Streamlit Community Cloud |
-| `pyproject.toml` | Konfigurasi `pytest` dan optional `[project.optional-dependencies].dev` |
-| `.python-version` | Target Python `3.12` untuk Streamlit Community Cloud |
-| `.env.example` | Template variabel environment lokal (`GEMINI_API_KEY`, `GEMINI_MODEL`, `OPENROUTER_API_KEY`, `APP_PIN`) |
-| `.streamlit/config.toml` | Tema light/dark bawaan (aksen Shopee Coral, tanpa CSS hack) |
-| `.streamlit/secrets.toml.example` | Template TOML siap tempel ke **Streamlit Cloud → Settings → Secrets** |
-| `scripts/copy_secrets_for_cloud.py` | Utilitas CLI Mac untuk menyalin `.env` lokal ke clipboard sebagai TOML Cloud Secrets |
-| `docs/USER_GUIDE.md` | Commercial Operations Playbook (**English**) |
-| `docs/USER_GUIDE.id.md` | Panduan Operasional Komersial (**Bahasa Indonesia**) |
-| `docs/GOOGLE_FLOW_PROMPT_PLAYBOOK.md` | Playbook Terpadu `15s` Suara & Avatar + Storyboard Narasi/Visual + Formula Anti-Halu |
-| `.agents/skills/affiliate-ai-video-director/SKILL.md` | Skill agen **Affiliate AI Video Director** (Veo 3.1 anti-halu & 3 Peran Ingredients) |
-| `.agents/skills/ugc-director-prompt-studio/SKILL.md` | Skill agen **Senior AI Video Director, UGC Creator & Scriptwriter Specialist** (+ `references/` kerangka narasi, templat, QC) |
-| `src/schemas.py` | Skema Pydantic v2 (`WorkflowMode`, `TalentSavedProfile`, `ProductKnowledgeBrief`, `FlowSetup`, `FlowScene`, `BlueprintResponse`) |
-| `src/prompts.py` | System prompt terpadu (Narasi Emosional + Anti-Halu), pemecah tag `@me`, & *Offline Demo builder* |
-| `src/blueprint_engine.py` | Normalisasi anti-halu, `compose_talking_voice_flow_prompt()`, `compose_full_15s_flow_prompt()`, & normalizer grid Storyboard |
-| `src/knowledge_enricher.py` | Ekstraksi URL & JSON-LD dengan proteksi SSRF, batas redirect & 512 KB, plus riset web |
-| `src/llm_client.py` | Klien `GeminiClient`, `OpenRouterClient`, dan `HybridLLMRouter` dengan JSON healing |
-| `src/service.py` | Orkestrasi pembuatan blueprint, *regenerate hook*, dan penyimpanan artefak |
-| `src/compliance.py` | Auditor risiko klaim platform, perbaikan 1-klik, dan normalizer CTA/hashtag |
-| `src/image_prep.py` | Cropper screenshot aman, `build_product_turnaround_sheet()` multi-sudut, + `split_storyboard_grid()` & `build_frames_zip()` |
-| `src/srt_export.py` | Pembuat file subtitle `.SRT` siap impor ke CapCut |
-| `src/voiceover.py` | Pembuat audio VO MP3 + subtitle `.SRT` sinkron per kata via `edge-tts` |
-| `src/exporter.py` | Eksportir `blueprint.json`, `blueprint.md`, dan `capcut_subtitles.srt` |
-| `src/history_store.py` | Penyimpan riwayat hook lintas sesi (`hook_history.json`) dan pemuat proyek tersimpan |
-| `src/talent_store.py` | Penyimpan preset karakter (`talent_presets.json`) & foto Avatar persisten (`avatar_photo.jpg`) |
-| `src/config.py` | Loader `.env` + `st.secrets` (aman huruf besar/kecil & TOML bersarang) serta `redact_secrets` |
-| `tests/test_*.py` | 6 suite pengujian otomatis (`pytest`: `40 passed`) untuk UI `AppTest`, panel BYOK web, rumus 6 bagian Google Flow, blocking kategori & fitur, durasi fleksibel per-beat, edit VO 0-token, auto-sanitize, fail-fast OpenRouter, & compliance |
+| `app.py` | Antarmuka Streamlit Studio (Laptop 2-Kolom & HP 1-Kolom), `APP_PIN`, panel sesi BYOK, Claim Ledger, QC Scorecard, Auto-Splitter Grid, tab Posting & Performa |
+| `config.yaml` | Model LLM perencana (`gemini-3.8-flash`, preset OpenRouter), matriks kapabilitas & tarif kredit Google Flow (`omni_1_2`, `veo_3_1_*`), suara TTS, dan path |
+| `src/` | Modul inti: `schemas.py`, `config.py`, `compliance.py`, `knowledge_enricher.py`, `taxonomy_and_formats.py`, `shot_library.yaml`, `blueprint_engine.py`, `prompts.py`, `llm_client.py`, `qc_engine.py`, `image_prep.py`, `history_store.py`, `posting_planner.py`, `performance_store.py`, `service.py`, `exporter.py`, `voiceover.py`, `srt_export.py`, `talent_store.py` |
+| `docs/` | [USER_GUIDE.id.md](docs/USER_GUIDE.id.md), [USER_GUIDE.md](docs/USER_GUIDE.md), [GOOGLE_FLOW_PROMPT_PLAYBOOK.md](docs/GOOGLE_FLOW_PROMPT_PLAYBOOK.md), [POLICY_SOURCES.md](docs/POLICY_SOURCES.md), serta dokumen audit di `docs/tasks/` |
+| `.agents/skills/` | Definisi skill agen AI (konvensi `SKILL.md` untuk pengembangan berbantuan AI; opsional saat runtime). [`affiliate-video-director-pro`](.agents/skills/affiliate-video-director-pro/SKILL.md) menjadi rujukan tunggal |
+| `scripts/` | Utilitas `copy_secrets_for_cloud.py` untuk menyalin `.env` menjadi format TOML Streamlit Cloud |
+| `tests/` | Suite pengujian otomatis `pytest` (unit, UI `AppTest`, kepatuhan, dan *golden set* regresi 10 produk) |
 
 ---
 
-## Cara Memulai Cepat
+## Prasyarat & Instalasi Cepat
 
-### 1. Menjalankan di Lokal
+### Prasyarat
+- **Python `3.11+`** (`3.12` disarankan sesuai `.python-version`) dan `pip` terbaru.
+- **Akun Google** untuk mengakses [Google Flow](https://labs.google/fx/tools/flow).
+- **API Key (Opsional untuk mencoba):** [Google AI Studio (Gemini)](https://aistudio.google.com/apikey) dan/atau [OpenRouter](https://openrouter.ai/keys) — atau gunakan **Mode Demo Offline** tanpa API key.
+
+> ⚠️ **KEAMANAN API KEY & PRIVASI — WAJIB BACA**
+> - **JANGAN PERNAH** melakukan *commit* file `.env`, `.streamlit/secrets.toml`, atau API key asli ke Git.
+> - **Mode BYOK Sesi Browser:** Key yang ditempel di halaman web hanya hidup di memori `st.session_state` dan **otomatis terhapus saat tab ditutup/di-refresh** (*by design* demi keamanan).
+> - **Catatan Privasi:** Pada mode AI aktif, foto produk dikirim terenkripsi ke API provider pilihan Anda (Google Gemini / OpenRouter) untuk dianalisis. Foto avatar (`profile/avatar_photo.jpg`) disimpan lokal untuk diunduh ke Google Flow dan dapat dihapus kapan saja lewat tombol **`Hapus foto avatar`**.
+> - **Peringatan Clipboard:** `scripts/copy_secrets_for_cloud.py` menyalin *secrets* ke *clipboard* — segera tempel ke Streamlit Cloud Secrets lalu bersihkan *clipboard* Anda.
+
+### 1. Menjalankan di Lokal (macOS / Linux / Windows)
 
 ```bash
-cd path/to/video_affliate_generator
+# 1. Buat & aktifkan virtual environment
 python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
+source .venv/bin/activate          # macOS / Linux
+# .venv\Scripts\activate           # Windows (PowerShell / CMD)
 
-cp .env.example .env
-# Opsional: isi GEMINI_API_KEY / OPENROUTER_API_KEY di .env, atau tempel langsung di halaman web
+# 2. Pasang dependensi & test runner
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+pip install -e ".[dev]"
+
+# 3. Verifikasi instalasi dengan pytest
+pytest -q
+
+# 4. Jalankan aplikasi
+cp .env.example .env               # Opsional: isi GEMINI_API_KEY / OPENROUTER_API_KEY
 streamlit run app.py
 ```
 
-### 2. Deploy Gratis ke Streamlit Community Cloud (Publik Open-Source / LinkedIn atau Pribadi)
+**Cara Reset Riwayat & Preset Lokal:** Hapus `projects/hook_history.json`, `projects/video_fingerprints.json`, `profile/talent_presets.json`, atau `profile/avatar_photo.jpg` (atau klik **`Mulai produk baru`** / **`Hapus foto avatar`** di aplikasi).
 
-1. Push repositori ini ke **GitHub** (Repo **Public** jika ingin dibagikan ke LinkedIn sebagai *open-source*, atau **Private** untuk pakai sendiri — `.gitignore` otomatis memblokir `.env`, `.streamlit/secrets.toml`, `profile/`, dan `projects/`).
-2. Buka [share.streamlit.io](https://share.streamlit.io) → **Create app** → pilih repo Anda, branch `main`, main file `app.py`, dan Python `3.12`.
-3. **Mode Open-Source Publik (LinkedIn Demo):** Biarkan **Secrets kosong** agar kuota pribadi Anda aman — setiap pengunjung cukup menempel **Gemini / OpenRouter API key gratis** mereka di panel BYOK halaman utama (hanya tersimpan di sesi browser) atau klik **Coba mode demo gratis**.
-4. *(Opsional Mode Pribadi)* Jika dipakai sendiri, isi **Settings → Secrets** dengan key Anda + `APP_PIN`:
+### 2. Deploy ke Streamlit Community Cloud
 
-```toml
-# Opsional hanya untuk hosting pribadi (biarkan kosong untuk demo publik BYOK):
-GEMINI_API_KEY = "AIzaSy..."
-GEMINI_MODEL = "gemini-2.5-flash"
-OPENROUTER_API_KEY = "sk-or-v1-..."
-APP_PIN = "123456"
-```
+1. Push repositori ke GitHub (`.gitignore` sudah memblokir `.env`, `.streamlit/secrets.toml`, `profile/`, dan `projects/`).
+2. Buka [share.streamlit.io](https://share.streamlit.io) → pilih `app.py` pada branch `main` (Python `3.12`).
+3. **Demo Publik BYOK:** Kosongkan **Settings → Secrets** agar pengunjung memakai key sesi mereka sendiri atau Mode Demo Offline.
+4. **Pemakaian Pribadi:** Isi key Anda beserta `APP_PIN` di **Settings → Secrets**:
+   ```toml
+   GEMINI_API_KEY = "isi-gemini-key-anda"
+   GEMINI_MODEL = "gemini-3.8-flash"
+   OPENROUTER_API_KEY = "isi-openrouter-key-anda"
+   APP_PIN = "isi-pin-6-digit"
+   ```
 
 ---
 
-## Pengujian Otomatis (`pytest`)
+## FAQ, Troubleshooting & Glosarium Singkat
 
-Pasang *dev dependencies* lalu jalankan seluruh tes (`40 passed`):
+- **Error HTTP `429` / `404` pada Gemini:** Router otomatis beralih ke model cadangan (`gemini-3.6-flash`, `gemini-3.1-flash-lite`) atau OpenRouter, serta menampilkan *badge* peringatan bila jatuh ke model `:free` kecil.
+- **Kotak prompt terkunci (`BLOCKED`):** Ditemukan pelanggaran keras (mis. klaim menyembuhkan, merendahkan merek lain, atau izin wajah avatar belum dicentang). Klik **`Perbaiki klaim & visual otomatis`** atau centang izin wajah.
+- **Bedanya mode `15s`, `10s`, dan `8s`:** Klip tunggal `15s` (`~60` kredit di 720p) dan `10s` (`~30` kredit, ramah akun gratis) berjalan di **Gemini Omni Flash 1.2**. Untuk **Veo 3.1**, klip *Ingredients* dibatasi `8s` — sambung klip berikutnya memakai `Save frame -> Start frame` di **Scenebuilder**.
+- **Gagal membuat MP3 `edge-tts` saat offline:** `edge-tts` membutuhkan koneksi internet; file subtitle `.SRT` tetap dibuat secara lokal.
 
-```bash
-pip install -e ".[dev]"
-pytest -v tests/
-```
+**Glosarium Singkat:** **`@ProductAuthority`** = foto produk utuh berlatar bersih pengunci bentuk di Flow · **`@me`** = tag wajah avatar dewasa berizin di Flow · **Gemini Omni Flash 1.2** = model Flow `3–15` detik multi-referensi · **Veo 3.1** = model Flow `4/6/8` detik pendukung transisi `First + Last Frame` · **Nano Banana** = model gambar Flow untuk packshot bersih & grid storyboard · **Hybrid Real** = gabungan 2–3 klip HP asli + *cutaway* AI · **Claim Ledger** = tabel verifikasi sumber klaim sebelum masuk naskah · **BYOK** = *Bring Your Own Key* di memori sesi browser.
+
+---
+
+## ⚖️ Disclaimer, Kepatuhan & Kredit
+
+- **Tanggung Jawab Hukum:** Aplikasi ini adalah **alat bantu** perencanaan dan penyaringan kepatuhan, bukan pengganti tinjauan hukum atau jaminan lolos moderasi. Pengguna tetap **100% bertanggung jawab** atas kebenaran klaim produk (BPOM, Halal, SNI, ukuran), izin wajah, serta kewajiban menyalakan toggle **"Konten Dihasilkan AI" / "AI-generated content"** di Shopee Video & TikTok Shop.
+- **Biaya API & Kredit:** Berjalan di kuota gratis (*free tier*) secara default; pemakaian di atas kuota gratis mengikuti tarif resmi penyedia API/Google Flow masing-masing.
+- **Kredit Ekosistem:** Dibangun menggunakan [Streamlit](https://streamlit.io), [Pydantic](https://docs.pydantic.dev), [Google Gemini](https://ai.google.dev) & [Google Flow](https://labs.google/fx/tools/flow), [OpenRouter](https://openrouter.ai), dan [edge-tts](https://github.com/rany2/edge-tts).
+
+Jika repositori ini membantu alur produksi konten Anda, jangan lupa berikan **⭐ Star** di GitHub!
+
+🌐 [English](README.md) | **Bahasa Indonesia**

@@ -94,3 +94,13 @@ def test_new_indonesian_banned_claims_and_voice_prompt_auto_sanitize() -> None:
     assert len(notes) == 1
     assert "auto kurus" not in clean_bp.scenes[0].flow_voice_prompt_en.lower()
     assert "chat wa" not in clean_bp.scenes[0].flow_voice_prompt_en.lower()
+
+
+def test_dermatologically_tested_and_prevention_claims():
+    """Verify dermatologically tested and acne/hair prevention claims are audited properly."""
+    bad_text = "Dermatologically tested dan teruji dermatologi, mencegah jerawat dan mencegah penuaan secara instan!"
+    report = audit_text(bad_text, is_sensitive_category=True)
+    assert report.status == "BLOCKED"
+    categories = {issue.category for issue in report.issues}
+    assert "unverified_regulated_claim" in categories or "medical_absolute" in categories
+

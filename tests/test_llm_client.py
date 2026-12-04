@@ -18,7 +18,7 @@ def test_format_env_as_streamlit_toml_and_nested_secrets(monkeypatch):
     )
     assert 'GEMINI_API_KEY = "AIzaSyTest123"' in toml_str
     assert 'OPENROUTER_API_KEY = "sk-or-v1-abc"' in toml_str
-    assert 'GEMINI_MODEL = "gemini-2.5-flash"' in toml_str
+    assert 'GEMINI_MODEL = "gemini-3.8-flash"' in toml_str
     assert 'APP_PIN = "9988"' in toml_str
 
     import streamlit as st
@@ -89,7 +89,7 @@ def test_hybrid_router_uses_gemini_first_without_calling_openrouter():
         def create(self, **kwargs):
             assert "extra_body" not in kwargs
             return SimpleNamespace(
-                model="gemini-2.5-flash",
+                model="gemini-3.8-flash",
                 choices=[SimpleNamespace(message=SimpleNamespace(content=demo_json))],
             )
 
@@ -116,7 +116,7 @@ def test_hybrid_router_uses_gemini_first_without_calling_openrouter():
     )
     assert isinstance(res, BlueprintResponse)
     assert or_called is False
-    assert used_model == "gemini:gemini-2.5-flash"
+    assert used_model == "gemini:gemini-3.8-flash"
     assert router.last_fallback_reason == ""
 
 

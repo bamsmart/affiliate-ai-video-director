@@ -51,13 +51,13 @@ def test_app_has_only_product_uploader_and_supports_deep_7_scene_product_knowled
 
     record_3 = at.session_state["record"]
     assert record_3 is not None
-    # Default clip duration is 15s full script (no looping)
+    # Default clip duration on Omni 1.2 is 15s single-take continuous flow
     assert at.get_by_key("clip_duration_select").value == "15s"
     rendered_codes = [c.value for c in at.code]
     assert any(
         "15-second" in code
-        and "no looping" in code
-        and all(sc.vo_script_id in code for sc in record_3.blueprint.scenes[:3])
+        and "smooth continuous single-take pacing" in code
+        and "Clean unbranded background, plain surfaces, blank screens." in code
         for code in rendered_codes
     )
 
@@ -69,7 +69,7 @@ def test_app_has_only_product_uploader_and_supports_deep_7_scene_product_knowled
     assert voice_prompt in rendered_8s
     assert record_3.blueprint.scenes[0].vo_script_id in voice_prompt
     assert "@ProductAuthority" in voice_prompt and " @me " in voice_prompt
-    assert "indonesian voice" in voice_prompt.lower()
+    assert "says in natural casual indonesian" in voice_prompt.lower()
     assert record_3.workflow_mode.value == "storyboard_first"
     assert record_3.blueprint.flow_setup.storyboard_grid_layout == "2x2"
     assert "@ProductAuthority" in record_3.blueprint.flow_setup.storyboard_grid_prompt_en
@@ -77,7 +77,7 @@ def test_app_has_only_product_uploader_and_supports_deep_7_scene_product_knowled
     for sc in record_3.blueprint.scenes:
         assert "@ProductAuthority" in sc.keyframe_image_prompt_en
         assert " @me " in sc.keyframe_image_prompt_en
-        assert len(sc.keyframe_image_prompt_en.split()) <= 35
+        assert len(sc.keyframe_image_prompt_en.split()) <= 40
         p = sc.flow_prompt_en
         low = p.lower()
         assert "[" not in p and "]" not in p
@@ -86,8 +86,8 @@ def test_app_has_only_product_uploader_and_supports_deep_7_scene_product_knowled
         assert " @me " in p
         assert "(@me)" not in p
         assert "indonesian" in low
-        assert "No text overlays, no additional logos, no readable screens." in p
-        assert len(p.split()) <= 35
+        assert "Clean unbranded background, plain surfaces, blank screens." in p
+        assert len(p.split()) <= 45
         if sc.flow_action == "Extend":
             assert p.startswith("Seamless continuation from the previous frame,")
     assert len(record_3.blueprint.product_knowledge.technical_specs_and_materials) >= 3

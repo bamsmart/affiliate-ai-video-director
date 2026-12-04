@@ -31,7 +31,7 @@ def test_save_blueprint_artifacts_creates_md_json_srt_and_loads_in_history(tmp_p
     md_text = arts["blueprint_md"].read_text(encoding="utf-8")
     assert "Step 1: Setup Google Flow (Ingredients)" in md_text
     assert "New Scene" in md_text
-    assert "Konten Buatan AI" in md_text
+    assert "Konten Dihasilkan AI" in md_text
 
     srt_text = arts["capcut_srt"].read_text(encoding="utf-8")
     assert "00:00:00,000 -->" in srt_text

@@ -1,4 +1,4 @@
-"""OpenRouter multimodal/text client with server-side fallback, retry, and JSON healing."""
+"""Multimodal LLM Router (Gemini 3.8 Flash + OpenRouter) with Structured Output, Quality Tiering, & Health Check (T02, T10)."""
 
 from __future__ import annotations
 
@@ -6,8 +6,7 @@ import base64
 import io
 import json
 import time
-from pathlib import Path
-from typing import Any, Type, TypeVar
+from typing import Any, Literal, Type, TypeVar
 
 from openai import OpenAI
 from PIL import Image
@@ -19,7 +18,29 @@ T = TypeVar("T", bound=BaseModel)
 
 
 class LLMClientError(RuntimeError):
-    """Raised when OpenRouter call or JSON schema parsing fails after retries."""
+    """Raised when LLM call or JSON schema parsing fails after retries."""
+
+
+def assess_model_quality_tier(used_model: str) -> tuple[Literal["high", "low_fallback"], str]:
+    """Evaluate actual model used and return `(quality_tier, human_badge_id)` (T02)."""
+    low = (used_model or "").lower()
+    if low == "offline-demo":
+        return "high", "Mode Demo Komersial (Deterministik)"
+    if any(
+        tok in low
+        for tok in (
+            ":free",
+            "openrouter/free",
+            "llama-3.2-11b",
+            "gemma-3-27b-it:free",
+            "fallback dari gemini",
+        )
+    ):
+        return (
+            "low_fallback",
+            f"Kualitas Rendah / Fallback Gratis ({used_model}) — disarankan ulangi dengan Gemini 3.8 Flash untuk analisis lebih tajam.",
+        )
+    return "high", f"Kualitas Tinggi ({used_model})"
 
 
 def image_bytes_to_data_url(img_bytes: bytes, max_dim: int = 1280) -> str:
@@ -37,11 +58,6 @@ def image_bytes_to_data_url(img_bytes: bytes, max_dim: int = 1280) -> str:
     return f"data:image/jpeg;base64,{b64}"
 
 
-def image_path_to_data_url(path: str | Path, max_dim: int = 1280) -> str:
-    """Read an image file and return a base64 JPEG data URL."""
-    return image_bytes_to_data_url(Path(path).read_bytes(), max_dim=max_dim)
-
-
 def extract_json_object(raw_text: str) -> dict[str, Any]:
     """Extract a JSON object from raw LLM text (handles fences and surrounding prose)."""
     if not raw_text or not raw_text.strip():
@@ -49,7 +65,6 @@ def extract_json_object(raw_text: str) -> dict[str, Any]:
 
     cleaned = raw_text.strip()
     if cleaned.startswith("```"):
-        # Strip markdown fences like ```json ... ```
         lines = cleaned.splitlines()
         if lines and lines[0].startswith("```"):
             lines = lines[1:]
@@ -64,7 +79,6 @@ def extract_json_object(raw_text: str) -> dict[str, Any]:
     except json.JSONDecodeError:
         pass
 
-    # Brace-balanced scan for the first complete JSON object
     start_idx = cleaned.find("{")
     if start_idx == -1:
         raise ValueError("Tidak ditemukan objek JSON ('{...}') di respons model.")
@@ -98,8 +112,18 @@ def extract_json_object(raw_text: str) -> dict[str, Any]:
     raise ValueError("Gagal mengekstrak JSON valid dari respons model.")
 
 
+def _build_json_schema_response_format(pydantic_model: Type[BaseModel]) -> dict[str, Any]:
+    return {
+        "type": "json_schema",
+        "json_schema": {
+            "name": pydantic_model.__name__,
+            "schema": pydantic_model.model_json_schema(),
+        },
+    }
+
+
 class OpenRouterClient:
-    """Resilient OpenRouter wrapper supporting server-side & client-side model fallback."""
+    """Resilient OpenRouter wrapper supporting structured output & fallback."""
 
     def __init__(
         self,
@@ -121,7 +145,7 @@ class OpenRouterClient:
             timeout=timeout_sec,
             default_headers={
                 "HTTP-Referer": "http://localhost:8501",
-                "X-Title": "Video Affiliate AI Generator",
+                "X-Title": "Affiliate AI Video Director",
             },
         )
 
@@ -130,16 +154,20 @@ class OpenRouterClient:
         messages: list[dict[str, Any]],
         model: str,
         fallback_models: list[str] | None,
-        use_json_format: bool,
+        format_mode: Literal["json_schema", "json_object", "none"],
+        pydantic_model: Type[BaseModel],
+        temperature: float = 0.3,
     ) -> tuple[str, str]:
         kwargs: dict[str, Any] = {
             "model": model,
             "messages": messages,
-            "temperature": 0.3,
+            "temperature": temperature,
         }
         if fallback_models:
             kwargs["extra_body"] = {"models": fallback_models}
-        if use_json_format:
+        if format_mode == "json_schema":
+            kwargs["response_format"] = _build_json_schema_response_format(pydantic_model)
+        elif format_mode == "json_object":
             kwargs["response_format"] = {"type": "json_object"}
 
         resp = self.client.chat.completions.create(**kwargs)
@@ -172,6 +200,8 @@ class OpenRouterClient:
         primary_model: str,
         fallback_models: list[str] | None,
         pydantic_model: Type[T],
+        temperature: float = 0.3,
+        prefer_json_schema: bool = False,
     ) -> tuple[T, str]:
         """Execute chat completion and validate JSON against a Pydantic model."""
         candidates = [primary_model] + [m for m in (fallback_models or []) if m != primary_model]
@@ -179,15 +209,19 @@ class OpenRouterClient:
 
         for idx, current_model in enumerate(candidates):
             remaining_fallbacks = [m for m in candidates if m != current_model]
-            use_json_format = True
+            format_mode: Literal["json_schema", "json_object", "none"] = (
+                "json_schema" if prefer_json_schema else "json_object"
+            )
 
-            for attempt in range(self.max_retries + 1):
+            for attempt in range(self.max_retries + 2):
                 try:
                     raw_text, actual_model = self._call_once(
                         messages=messages,
                         model=current_model,
                         fallback_models=remaining_fallbacks if idx == 0 else None,
-                        use_json_format=use_json_format,
+                        format_mode=format_mode,
+                        pydantic_model=pydantic_model,
+                        temperature=temperature,
                     )
                     data = extract_json_object(raw_text)
                     validated = pydantic_model.model_validate(data)
@@ -196,13 +230,13 @@ class OpenRouterClient:
                     last_error = exc
                     err_str = str(exc)
                     err_lower = err_str.lower()
-                    # Some :free providers reject response_format with HTTP 400
-                    if use_json_format and (
+                    if format_mode != "none" and (
                         "response_format" in err_lower
                         or "json_object" in err_lower
+                        or "json_schema" in err_lower
                         or "400" in err_str
                     ):
-                        use_json_format = False
+                        format_mode = "json_object" if format_mode == "json_schema" else "none"
                         continue
                     if self._is_fail_fast_error(err_str):
                         break
@@ -215,7 +249,7 @@ class OpenRouterClient:
 
 
 class GeminiClient:
-    """Google Gemini OpenAI-compatible client with fast quota-exceeded failover."""
+    """Google Gemini client supporting structured JSON schema output & fast 404/429 failover (T02)."""
 
     def __init__(
         self,
@@ -241,14 +275,18 @@ class GeminiClient:
         self,
         messages: list[dict[str, Any]],
         model: str,
-        use_json_format: bool,
+        format_mode: Literal["json_schema", "json_object", "none"],
+        pydantic_model: Type[BaseModel],
+        temperature: float = 0.3,
     ) -> tuple[str, str]:
         kwargs: dict[str, Any] = {
             "model": model,
             "messages": messages,
-            "temperature": 0.3,
+            "temperature": temperature,
         }
-        if use_json_format:
+        if format_mode == "json_schema":
+            kwargs["response_format"] = _build_json_schema_response_format(pydantic_model)
+        elif format_mode == "json_object":
             kwargs["response_format"] = {"type": "json_object"}
 
         resp = self.client.chat.completions.create(**kwargs)
@@ -270,20 +308,26 @@ class GeminiClient:
         primary_model: str,
         fallback_models: list[str] | None,
         pydantic_model: Type[T],
+        temperature: float = 0.3,
+        prefer_json_schema: bool = True,
     ) -> tuple[T, str]:
-        """Call Gemini models and fail fast on quota exhaustion so router can fall back."""
+        """Call Gemini models with structured schema output and fail fast on 404/429."""
         candidates = [primary_model] + [m for m in (fallback_models or []) if m != primary_model]
         last_error: Exception | None = None
         quota_error: Exception | None = None
 
         for current_model in candidates:
-            use_json_format = True
-            for attempt in range(self.max_retries + 1):
+            format_mode: Literal["json_schema", "json_object", "none"] = (
+                "json_schema" if prefer_json_schema else "json_object"
+            )
+            for attempt in range(self.max_retries + 2):
                 try:
                     raw_text, actual_model = self._call_once(
                         messages=messages,
                         model=current_model,
-                        use_json_format=use_json_format,
+                        format_mode=format_mode,
+                        pydantic_model=pydantic_model,
+                        temperature=temperature,
                     )
                     data = extract_json_object(raw_text)
                     validated = pydantic_model.model_validate(data)
@@ -291,18 +335,19 @@ class GeminiClient:
                 except Exception as exc:
                     last_error = exc
                     err_str = str(exc)
-                    if use_json_format and (
-                        "response_format" in err_str.lower()
-                        or "json_object" in err_str.lower()
+                    err_lower = err_str.lower()
+                    if format_mode != "none" and (
+                        "response_format" in err_lower
+                        or "json_object" in err_lower
+                        or "json_schema" in err_lower
                         or "400" in err_str
                     ):
-                        use_json_format = False
+                        format_mode = "json_object" if format_mode == "json_schema" else "none"
                         continue
                     if self._is_quota_error(err_str):
                         quota_error = quota_error or exc
-                        # Fail fast to next Gemini model or OpenRouter without long sleep
                         break
-                    if "404" in err_str or "not found" in err_str.lower():
+                    if "404" in err_str or "not found" in err_lower:
                         break
                     if attempt < self.max_retries:
                         time.sleep(1.0)
@@ -313,7 +358,7 @@ class GeminiClient:
 
 
 class HybridLLMRouter:
-    """Routes requests to Gemini first, with automatic fallback to OpenRouter."""
+    """Routes requests to Gemini 3.8 Flash first, with transparent fallback & quality tier tracking (T02)."""
 
     def __init__(
         self,
@@ -325,6 +370,7 @@ class HybridLLMRouter:
         self.gemini_client = gemini_client
         self.openrouter_client = openrouter_client
         self.last_fallback_reason: str = ""
+        self.last_quality_tier: Literal["high", "low_fallback"] = "high"
 
     @staticmethod
     def _summarize_gemini_error(err_msg: str) -> str:
@@ -332,7 +378,7 @@ class HybridLLMRouter:
         if any(k in low for k in ("429", "quota", "resource_exhausted", "rate limit")):
             return "Kuota/RPM Gemini sedang penuh (429)"
         if "404" in low or "not found" in low:
-            return "Nama model Gemini tidak ditemukan (404)"
+            return "Model Gemini utama tidak ditemukan / sudah pensiun (404)"
         if "401" in low or "403" in low or "api_key_invalid" in low or "invalid api key" in low:
             return "GEMINI_API_KEY tidak valid atau ditolak (401/403)"
         return err_msg[:140]
@@ -341,13 +387,16 @@ class HybridLLMRouter:
         self,
         messages: list[dict[str, Any]],
         pydantic_model: Type[T],
-        gemini_primary: str = "gemini-2.5-flash",
+        gemini_primary: str = "gemini-3.8-flash",
         gemini_fallbacks: list[str] | None = None,
         openrouter_primary: str = "google/gemma-3-27b-it:free",
         openrouter_fallbacks: list[str] | None = None,
+        temperature: float = 0.3,
+        require_high_quality: bool = False,
     ) -> tuple[T, str]:
-        """Try Gemini first; on any failure/quota limit, seamlessly fall back to OpenRouter."""
+        """Try Gemini first; on failure/404/429, fall back transparently or block if `require_high_quality=True`."""
         self.last_fallback_reason = ""
+        self.last_quality_tier = "high"
         gemini_err: str | None = None
 
         if self.gemini_client is not None:
@@ -357,11 +406,20 @@ class HybridLLMRouter:
                     primary_model=gemini_primary,
                     fallback_models=gemini_fallbacks,
                     pydantic_model=pydantic_model,
+                    temperature=temperature,
                 )
-                return res, f"gemini:{used_model}"
+                label = f"gemini:{used_model}"
+                self.last_quality_tier, _ = assess_model_quality_tier(label)
+                return res, label
             except Exception as exc:
                 gemini_err = redact_secrets(str(exc), [self.gemini_client.api_key])
                 self.last_fallback_reason = self._summarize_gemini_error(gemini_err)
+
+        if require_high_quality and ":free" in (openrouter_primary or "").lower():
+            raise LLMClientError(
+                f"Mode Kualitas Tinggi menolak fallback ke model gratis kecil ({self.last_fallback_reason or 'Gemini tidak aktif'}). "
+                "Periksa GEMINI_API_KEY / nama model Gemini atau matikan kunci Mode Kualitas Tinggi."
+            )
 
         if self.openrouter_client is not None:
             try:
@@ -370,10 +428,15 @@ class HybridLLMRouter:
                     primary_model=openrouter_primary,
                     fallback_models=openrouter_fallbacks,
                     pydantic_model=pydantic_model,
+                    temperature=temperature,
                 )
-                if gemini_err:
-                    return res, f"openrouter:{used_model} (fallback dari Gemini)"
-                return res, f"openrouter:{used_model}"
+                label = (
+                    f"openrouter:{used_model} (fallback dari Gemini)"
+                    if gemini_err
+                    else f"openrouter:{used_model}"
+                )
+                self.last_quality_tier, _ = assess_model_quality_tier(label)
+                return res, label
             except Exception as exc:
                 or_err = redact_secrets(str(exc), [self.openrouter_client.api_key])
                 if gemini_err:
